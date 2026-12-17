@@ -1,7 +1,7 @@
 # JUnit 5 RAG — evidence prototype
 
 A deliberately minimal Retrieval-Augmented-Generation prototype whose only purpose is to
-produce screenshot evidence for a university pitch. One Maven module, no web UI, no database,
+produce screenshot evidence. One Maven module, no web UI, no database,
 no Docker. It indexes a slice of the public JUnit 5 documentation, answers six fixed questions
 strictly from the retrieved context, cites its sources, and declines when the context does not
 support an answer.
