@@ -6,6 +6,10 @@ no Docker. It indexes a slice of the public JUnit 5 documentation, answers six f
 strictly from the retrieved context, cites its sources, and declines when the context does not
 support an answer.
 
+## MCP server
+
+[`mcp-server/`](mcp-server/README.md) is a read-only MCP server that gives the assistant live access to the repository's documentation and issues on GitHub, so answers can be checked against the current version of each document.
+
 ## Stack
 
 | Concern | Choice |
