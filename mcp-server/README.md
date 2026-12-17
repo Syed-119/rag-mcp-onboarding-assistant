@@ -82,19 +82,3 @@ claude mcp add repo-docs \
 ## Tests
 
 `mvn test` runs 40 unit tests. `GitHubDocumentSourceTest` runs against a mocked GitHub API and covers base64 decoding, the token and API version headers, ETag revalidation, error handling and repository scoping. `DocsToolsTest` runs the tools against an in-memory `DocumentSource`, so it needs no network and covers query cleaning, result caps, excerpts and the read-only tool contract. `PathPolicyTest` covers the allowlist. `AccessPropertiesTest` checks the server refuses to start without an allowlist or with an unsafe issue limit.
-
-## Alignment with MCP guidance
-
-| Guidance | Source | Status |
-| --- | --- | --- |
-| Annotation-based tools with `spring-ai-starter-mcp-server` | Spring AI MCP server docs | Done |
-| No console output on stdio, logs to a file | Spring AI MCP server docs | Done |
-| Runtime exceptions returned to the model as `isError` results | Spring AI MCP annotations docs, MCP tools spec | Done |
-| Output schemas and structured content for non-primitive results | Spring AI MCP annotations docs, MCP tools spec | Done |
-| Servers MUST validate all tool inputs | MCP tools spec | Done (`PathPolicy`, query cleaning) |
-| Servers MUST implement proper access controls | MCP tools spec | Done (fixed repository, allowlist, read-only token) |
-| Servers MUST rate limit tool invocations | MCP tools spec | Planned (#21) |
-| Servers MUST sanitize tool outputs | MCP tools spec | Partly done (length caps). Personal data redaction in #14, untrusted content marking in #12 |
-| MUST NOT accept tokens not issued to the server (no token passthrough) | MCP security best practices | Done (token only from server environment) |
-| Local servers SHOULD use stdio to limit access to the client | MCP security best practices | Done |
-| Minimal token scopes | MCP security best practices | Planned (#13) |
