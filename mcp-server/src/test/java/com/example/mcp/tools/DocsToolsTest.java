@@ -74,7 +74,7 @@ class DocsToolsTest {
         source.issues.add(new SourceIssue(7, "Tags", "closed", "2026-11-01T00:00:00Z", "https://example.com/7", "x".repeat(DocsTools.EXCERPT_LENGTH + 100)));
         source.issues.add(new SourceIssue(8, "No body", "open", "2026-11-02T00:00:00Z", "https://example.com/8", null));
 
-        List<IssueSummary> results = tools.searchIssues("tags", null);
+        List<IssueSummary> results = tools.searchIssues("tags", null).issues();
 
         assertThat(results.get(0).excerpt()).hasSize(DocsTools.EXCERPT_LENGTH);
         assertThat(results.get(1).excerpt()).isEmpty();
@@ -104,6 +104,8 @@ class DocsToolsTest {
         assertThat(declared).allSatisfy(tool -> {
             assertThat(tool.annotations().readOnlyHint()).isTrue();
             assertThat(tool.annotations().destructiveHint()).isFalse();
+            assertThat(tool.generateOutputSchema()).isTrue();
+            assertThat(tool.title()).isNotBlank();
         });
     }
 }

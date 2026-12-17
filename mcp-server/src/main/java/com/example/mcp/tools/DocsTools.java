@@ -4,6 +4,7 @@ import com.example.mcp.config.AccessProperties;
 import com.example.mcp.exception.InvalidQueryException;
 import com.example.mcp.model.FileContent;
 import com.example.mcp.model.FileStatus;
+import com.example.mcp.model.IssueSearchResult;
 import com.example.mcp.model.IssueSummary;
 import com.example.mcp.model.SourceFile;
 import com.example.mcp.source.DocumentSource;
@@ -14,7 +15,6 @@ import org.springframework.ai.mcp.annotation.McpToolParam;
 import org.springframework.stereotype.Component;
 
 import java.util.Arrays;
-import java.util.List;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -35,7 +35,7 @@ public class DocsTools {
         this.maxIssues = access.maxIssueResults();
     }
 
-    @McpTool(name = "get_file_status",
+    @McpTool(name = "get_file_status", title = "Documentation file status", generateOutputSchema = true,
             description = "Current version identifier and last change date of a documentation file. "
                     + "Compare the version with the one recorded at indexing time to tell whether an indexed copy is stale.",
             annotations = @McpAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = true))
@@ -46,7 +46,7 @@ public class DocsTools {
         return new FileStatus(file.path(), file.version(), source.lastChangedAt(safe), file.url());
     }
 
-    @McpTool(name = "get_file",
+    @McpTool(name = "get_file", title = "Read documentation file", generateOutputSchema = true,
             description = "Live text of a documentation file, with its version identifier and URL.",
             annotations = @McpAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = true))
     public FileContent getFile(
@@ -55,17 +55,17 @@ public class DocsTools {
         return new FileContent(file.path(), file.version(), file.text(), file.url());
     }
 
-    @McpTool(name = "search_issues",
+    @McpTool(name = "search_issues", title = "Search issues", generateOutputSchema = true,
             description = "Search the project's issues for recent discussion the documentation may not cover.",
             annotations = @McpAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = true))
-    public List<IssueSummary> searchIssues(
+    public IssueSearchResult searchIssues(
             @McpToolParam(description = "Plain search words. Search qualifiers such as repo: are ignored.") String query,
             @McpToolParam(description = "Maximum number of results, capped by the server", required = false) Integer limit) {
         String terms = plainTerms(query);
         int count = limit == null ? maxIssues : Math.clamp(limit, 1, maxIssues);
-        return source.searchIssues(terms, count).stream()
+        return new IssueSearchResult(source.searchIssues(terms, count).stream()
                 .map(i -> new IssueSummary(i.number(), i.title(), i.state(), i.updatedAt(), i.url(), excerpt(i.body())))
-                .toList();
+                .toList());
     }
 
     static String plainTerms(String query) {
