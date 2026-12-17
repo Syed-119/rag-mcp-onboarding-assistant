@@ -12,10 +12,10 @@
     </parent>
 
     <groupId>com.example</groupId>
-    <artifactId>github-docs-mcp-server</artifactId>
+    <artifactId>docs-mcp-server</artifactId>
     <version>0.1.0</version>
-    <name>github-docs-mcp-server</name>
-    <description>Read-only MCP server exposing a single GitHub repository's docs and issues</description>
+    <name>docs-mcp-server</name>
+    <description>Read-only MCP server exposing one repository's docs and issues</description>
 
     <properties>
         <java.version>21</java.version>
