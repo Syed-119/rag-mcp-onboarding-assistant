@@ -10,7 +10,7 @@ A read-only [Model Context Protocol](https://modelcontextprotocol.io/) server th
 | `get_file` | `path` | file text, version identifier, URL |
 | `search_issues` | `query`, optional `limit` | number, title, state, updated date, URL, first 500 characters of the body |
 
-Every tool is declared to the client with `readOnlyHint: true` and `destructiveHint: false`. No tool can create, change or delete anything at the source.
+Every tool has a title and an output schema, and returns structured JSON alongside the text result, so clients can validate what comes back. Every tool is also declared with `readOnlyHint: true` and `destructiveHint: false`. The MCP specification treats these hints as untrusted by clients, so the real guarantees are server-side: no tool can create, change or delete anything at the source.
 
 ## Design
 
@@ -24,7 +24,7 @@ tools/DocsTools  ──>  validation/PathPolicy
 
 | Package | Contents |
 | --- | --- |
-| `config` | `GitHubProperties` (connection) and `AccessProperties` (allowlist and limits), bound as immutable records |
+| `config` | `GitHubProperties` (connection) and `AccessProperties` (allowlist and limits), bound as immutable, validated records |
 | `exception` | `DocumentSourceException`, `PathNotAllowedException`, `InvalidQueryException` |
 | `model` | Provider-neutral records (`SourceFile`, `SourceIssue`) and tool outputs (`FileStatus`, `FileContent`, `IssueSummary`) |
 | `model/dto` | GitHub API response shapes, one file per response |
@@ -45,7 +45,7 @@ For GitHub the version identifier is the Git blob SHA.
 ## Safeguards
 
 - **One repository only.** The owner and repository come from server configuration, never from the client. Search qualifiers in a query (`repo:`, `org:`, `is:` and so on) are dropped, so a query cannot widen the search to other repositories.
-- **Documentation paths only.** `PathPolicy` accepts plain relative paths under an allowlist (`README.md`, `CONTRIBUTING.md`, `documentation/` by default). Traversal (`..`), absolute paths, hidden folders such as `.github/` and anything else outside the allowlist are refused before any request is made.
+- **Documentation paths only.** `PathPolicy` accepts plain relative paths under an allowlist taken from configuration. The server refuses to start without one. Traversal (`..`), absolute paths, hidden folders such as `.github/` and anything else outside the allowlist are refused before any request is made.
 - **Bounded output.** At most 5 issues per search, issue bodies cut to 500 characters, queries cut to 200 characters.
 - **Separate token variable.** The token is read from `GITHUB_DOCS_TOKEN`, not `GITHUB_TOKEN`, so a broad token already in the environment is never picked up by accident. Use a fine-grained token with read-only Contents and Issues access to the one repository.
 - **Conditional requests.** Responses are cached with their ETag and revalidated with `If-None-Match`. A `304 Not Modified` reuses the cached copy and does not count against GitHub's rate limit.
@@ -67,6 +67,7 @@ The server talks MCP over stdio, so it is normally started by an MCP client rath
 | `GITHUB_OWNER` | `junit-team` | Repository owner |
 | `GITHUB_REPO` | `junit-framework` | Repository name |
 | `GITHUB_DOCS_TOKEN` | empty | Fine-grained read-only token. Without one, GitHub allows 60 unauthenticated requests an hour. |
+| `DOCS_ALLOWED_PATHS` | `README.md,CONTRIBUTING.md,documentation/` | Comma-separated files and folders (ending in `/`) the tools may read. The default matches the JUnit repository layout. |
 
 ## Use it from another MCP client
 
@@ -80,4 +81,20 @@ claude mcp add repo-docs \
 
 ## Tests
 
-`mvn test` runs 37 unit tests. `GitHubDocumentSourceTest` runs against a mocked GitHub API and covers base64 decoding, the token and API version headers, ETag revalidation, error handling and repository scoping. `DocsToolsTest` runs the tools against an in-memory `DocumentSource`, so it needs no network and covers query cleaning, result caps, excerpts and the read-only tool contract. `PathPolicyTest` covers the allowlist.
+`mvn test` runs 40 unit tests. `GitHubDocumentSourceTest` runs against a mocked GitHub API and covers base64 decoding, the token and API version headers, ETag revalidation, error handling and repository scoping. `DocsToolsTest` runs the tools against an in-memory `DocumentSource`, so it needs no network and covers query cleaning, result caps, excerpts and the read-only tool contract. `PathPolicyTest` covers the allowlist. `AccessPropertiesTest` checks the server refuses to start without an allowlist or with an unsafe issue limit.
+
+## Alignment with MCP guidance
+
+| Guidance | Source | Status |
+| --- | --- | --- |
+| Annotation-based tools with `spring-ai-starter-mcp-server` | Spring AI MCP server docs | Done |
+| No console output on stdio, logs to a file | Spring AI MCP server docs | Done |
+| Runtime exceptions returned to the model as `isError` results | Spring AI MCP annotations docs, MCP tools spec | Done |
+| Output schemas and structured content for non-primitive results | Spring AI MCP annotations docs, MCP tools spec | Done |
+| Servers MUST validate all tool inputs | MCP tools spec | Done (`PathPolicy`, query cleaning) |
+| Servers MUST implement proper access controls | MCP tools spec | Done (fixed repository, allowlist, read-only token) |
+| Servers MUST rate limit tool invocations | MCP tools spec | Planned (#21) |
+| Servers MUST sanitize tool outputs | MCP tools spec | Partly done (length caps). Personal data redaction in #14, untrusted content marking in #12 |
+| MUST NOT accept tokens not issued to the server (no token passthrough) | MCP security best practices | Done (token only from server environment) |
+| Local servers SHOULD use stdio to limit access to the client | MCP security best practices | Done |
+| Minimal token scopes | MCP security best practices | Planned (#13) |
