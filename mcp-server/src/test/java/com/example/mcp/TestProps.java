@@ -1,5 +1,7 @@
 package com.example.mcp;
 
+import com.example.mcp.config.AccessProperties;
+import com.example.mcp.config.GitHubProperties;
 import java.util.List;
 
 final class TestProps {
@@ -8,7 +10,11 @@ final class TestProps {
 
     private TestProps() {}
 
-    static GitHubProperties withToken(String token) {
-        return new GitHubProperties(API, "octo", "docs", token, List.of("README.md", "CONTRIBUTING.md", "documentation/"), 5);
+    static GitHubProperties github(String token) {
+        return new GitHubProperties(API, "octo", "docs", token);
+    }
+
+    static AccessProperties access() {
+        return new AccessProperties(List.of("README.md", "CONTRIBUTING.md", "documentation/"), 5);
     }
 }

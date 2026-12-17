@@ -24,10 +24,9 @@ class GitHubToolsTest {
 
     @BeforeEach
     void setUp() {
-        GitHubProperties props = TestProps.withToken("secret");
         RestClient.Builder builder = RestClient.builder();
         server = MockRestServiceServer.bindTo(builder).build();
-        tools = new GitHubTools(new GitHubClient(builder, props), new PathPolicy(props), props);
+        tools = new GitHubTools(new GitHubClient(builder, TestProps.github("secret")), new PathPolicy(TestProps.access()), TestProps.access());
     }
 
     private void expectSearch(String decodedQuery, String itemsJson) {

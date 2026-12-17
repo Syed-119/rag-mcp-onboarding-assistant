@@ -10,7 +10,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 
 class PathPolicyTest {
 
-    private final PathPolicy policy = new PathPolicy(TestProps.withToken(""));
+    private final PathPolicy policy = new PathPolicy(TestProps.access());
 
     @ParameterizedTest
     @ValueSource(strings = {"README.md", "CONTRIBUTING.md", "documentation/modules/ROOT/pages/overview.adoc"})

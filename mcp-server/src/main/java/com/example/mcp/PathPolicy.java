@@ -1,5 +1,6 @@
 package com.example.mcp;
 
+import com.example.mcp.config.AccessProperties;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -12,8 +13,8 @@ public class PathPolicy {
 
     private final List<String> allowed;
 
-    public PathPolicy(GitHubProperties props) {
-        this.allowed = List.copyOf(props.allowedPaths());
+    public PathPolicy(AccessProperties access) {
+        this.allowed = List.copyOf(access.allowedPaths());
     }
 
     public String check(String path) {

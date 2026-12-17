@@ -1,5 +1,6 @@
 package com.example.mcp;
 
+import com.example.mcp.config.AccessProperties;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpTool.McpAnnotations;
 import org.springframework.ai.mcp.annotation.McpToolParam;
@@ -21,10 +22,10 @@ public class GitHubTools {
     private final PathPolicy paths;
     private final int maxIssues;
 
-    public GitHubTools(GitHubClient github, PathPolicy paths, GitHubProperties props) {
+    public GitHubTools(GitHubClient github, PathPolicy paths, AccessProperties access) {
         this.github = github;
         this.paths = paths;
-        this.maxIssues = props.maxIssueResults();
+        this.maxIssues = access.maxIssueResults();
     }
 
     @McpTool(name = "get_file_status",

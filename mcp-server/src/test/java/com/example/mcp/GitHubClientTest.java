@@ -30,7 +30,7 @@ class GitHubClientTest {
     private GitHubClient client(String token) {
         RestClient.Builder builder = RestClient.builder();
         server = MockRestServiceServer.bindTo(builder).build();
-        return new GitHubClient(builder, TestProps.withToken(token));
+        return new GitHubClient(builder, TestProps.github(token));
     }
 
     static String fileJson(String path, String sha, String text) {
