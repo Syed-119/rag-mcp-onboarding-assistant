@@ -1,9 +1,12 @@
-package com.example.mcp;
+package com.example.mcp.source;
 
-import com.example.mcp.exception.DocumentSourceException;
 import com.example.mcp.config.GitHubProperties;
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.JsonProperty;
+import com.example.mcp.exception.DocumentSourceException;
+import com.example.mcp.model.SourceFile;
+import com.example.mcp.model.SourceIssue;
+import com.example.mcp.model.dto.GitHubCommitResponse;
+import com.example.mcp.model.dto.GitHubContentResponse;
+import com.example.mcp.model.dto.GitHubIssueSearchResponse;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -18,13 +21,13 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Component
-public class GitHubClient {
+public class GitHubDocumentSource implements DocumentSource {
 
     private final RestClient http;
     private final GitHubProperties props;
     private final Map<URI, Cached> cache = new ConcurrentHashMap<>();
 
-    public GitHubClient(RestClient.Builder builder, GitHubProperties props) {
+    public GitHubDocumentSource(RestClient.Builder builder, GitHubProperties props) {
         this.props = props;
         this.http = builder
                 .defaultHeader(HttpHeaders.ACCEPT, "application/vnd.github+json")
@@ -37,33 +40,38 @@ public class GitHubClient {
                 .build();
     }
 
-    public RepoFile file(String path) {
+    @Override
+    public SourceFile file(String path) {
         URI uri = repoUri().pathSegment("contents").pathSegment(path.split("/")).build().encode().toUri();
-        Content content = get(uri, Content.class, "file " + path);
+        GitHubContentResponse content = get(uri, GitHubContentResponse.class, "file " + path);
         if (!"file".equals(content.type()) || content.content() == null) {
             throw new DocumentSourceException("Not a file: " + path);
         }
         String text = new String(Base64.getMimeDecoder().decode(content.content()), StandardCharsets.UTF_8);
-        return new RepoFile(content.path(), content.sha(), text, content.htmlUrl());
+        return new SourceFile(content.path(), content.sha(), text, content.htmlUrl());
     }
 
-    public String lastCommitDate(String path) {
+    @Override
+    public String lastChangedAt(String path) {
         URI uri = repoUri().pathSegment("commits")
                 .queryParam("path", "{path}")
                 .queryParam("per_page", 1)
                 .encode().buildAndExpand(path).toUri();
-        Commit[] commits = get(uri, Commit[].class, "history of " + path);
+        GitHubCommitResponse[] commits = get(uri, GitHubCommitResponse[].class, "history of " + path);
         return commits.length == 0 ? null : commits[0].commit().committer().date();
     }
 
-    public List<Issue> searchIssues(String terms, int limit) {
+    @Override
+    public List<SourceIssue> searchIssues(String terms, int limit) {
         String q = "repo:" + props.owner() + "/" + props.repo() + " is:issue " + terms;
         URI uri = UriComponentsBuilder.fromUriString(props.apiUrl())
                 .pathSegment("search", "issues")
                 .queryParam("q", "{q}")
                 .queryParam("per_page", limit)
                 .encode().buildAndExpand(q).toUri();
-        return get(uri, SearchResult.class, "issue search").items();
+        return get(uri, GitHubIssueSearchResponse.class, "issue search").items().stream()
+                .map(i -> new SourceIssue(i.number(), i.title(), i.state(), i.updatedAt(), i.htmlUrl(), i.body()))
+                .toList();
     }
 
     private UriComponentsBuilder repoUri() {
@@ -97,28 +105,6 @@ public class GitHubClient {
                 });
     }
 
-    private record Cached(String etag, Object body) {}
-
-    public record RepoFile(String path, String sha, String text, String url) {}
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    record Content(String type, String path, String sha, String content, @JsonProperty("html_url") String htmlUrl) {}
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    record Commit(CommitDetail commit) {}
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    record CommitDetail(Signature committer) {}
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    record Signature(String date) {}
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    record SearchResult(List<Issue> items) {}
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Issue(int number, String title, String state,
-                        @JsonProperty("updated_at") String updatedAt,
-                        @JsonProperty("html_url") String htmlUrl,
-                        String body) {}
+    private record Cached(String etag, Object body) {
+    }
 }
