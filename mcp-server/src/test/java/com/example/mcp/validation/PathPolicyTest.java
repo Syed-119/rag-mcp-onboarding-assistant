@@ -1,5 +1,6 @@
-package com.example.mcp;
+package com.example.mcp.validation;
 
+import com.example.mcp.TestProps;
 import com.example.mcp.exception.PathNotAllowedException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

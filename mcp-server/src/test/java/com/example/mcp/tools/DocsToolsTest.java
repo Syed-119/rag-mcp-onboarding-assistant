@@ -1,11 +1,13 @@
-package com.example.mcp;
+package com.example.mcp.tools;
 
+import com.example.mcp.TestProps;
 import com.example.mcp.exception.InvalidQueryException;
 import com.example.mcp.exception.PathNotAllowedException;
 import com.example.mcp.model.FileStatus;
 import com.example.mcp.model.IssueSummary;
 import com.example.mcp.model.SourceFile;
 import com.example.mcp.model.SourceIssue;
+import com.example.mcp.validation.PathPolicy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.mcp.annotation.McpTool;

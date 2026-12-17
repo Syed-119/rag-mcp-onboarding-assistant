@@ -4,17 +4,17 @@ import com.example.mcp.config.AccessProperties;
 import com.example.mcp.config.GitHubProperties;
 import java.util.List;
 
-final class TestProps {
+public final class TestProps {
 
-    static final String API = "https://api.github.com";
+    public static final String API = "https://api.github.com";
 
     private TestProps() {}
 
-    static GitHubProperties github(String token) {
+    public static GitHubProperties github(String token) {
         return new GitHubProperties(API, "octo", "docs", token);
     }
 
-    static AccessProperties access() {
+    public static AccessProperties access() {
         return new AccessProperties(List.of("README.md", "CONTRIBUTING.md", "documentation/"), 5);
     }
 }

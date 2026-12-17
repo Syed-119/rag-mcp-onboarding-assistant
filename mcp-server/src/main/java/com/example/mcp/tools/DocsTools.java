@@ -1,4 +1,4 @@
-package com.example.mcp;
+package com.example.mcp.tools;
 
 import com.example.mcp.config.AccessProperties;
 import com.example.mcp.exception.InvalidQueryException;
@@ -7,6 +7,7 @@ import com.example.mcp.model.FileStatus;
 import com.example.mcp.model.IssueSummary;
 import com.example.mcp.model.SourceFile;
 import com.example.mcp.source.DocumentSource;
+import com.example.mcp.validation.PathPolicy;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpTool.McpAnnotations;
 import org.springframework.ai.mcp.annotation.McpToolParam;

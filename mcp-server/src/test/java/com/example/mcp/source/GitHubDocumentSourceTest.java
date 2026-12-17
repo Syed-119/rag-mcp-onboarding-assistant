@@ -1,9 +1,9 @@
-package com.example.mcp;
+package com.example.mcp.source;
 
+import com.example.mcp.TestProps;
 import com.example.mcp.exception.DocumentSourceException;
 import com.example.mcp.model.SourceFile;
 import com.example.mcp.model.SourceIssue;
-import com.example.mcp.source.GitHubDocumentSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;

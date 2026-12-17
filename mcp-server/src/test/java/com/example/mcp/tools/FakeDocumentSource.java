@@ -1,4 +1,4 @@
-package com.example.mcp;
+package com.example.mcp.tools;
 
 import com.example.mcp.model.SourceFile;
 import com.example.mcp.model.SourceIssue;

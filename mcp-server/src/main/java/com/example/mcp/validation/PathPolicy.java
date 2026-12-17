@@ -1,4 +1,4 @@
-package com.example.mcp;
+package com.example.mcp.validation;
 
 import com.example.mcp.exception.PathNotAllowedException;
 import com.example.mcp.config.AccessProperties;
