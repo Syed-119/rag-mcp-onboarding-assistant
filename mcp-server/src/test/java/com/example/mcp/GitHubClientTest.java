@@ -1,5 +1,6 @@
 package com.example.mcp;
 
+import com.example.mcp.exception.DocumentSourceException;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -98,7 +99,7 @@ class GitHubClientTest {
         server.expect(requestTo(CONTENTS + "README.md")).andRespond(withResourceNotFound());
 
         assertThatThrownBy(() -> github.file("README.md"))
-                .isInstanceOf(GitHubException.class)
+                .isInstanceOf(DocumentSourceException.class)
                 .hasMessage("Not found on GitHub: file README.md");
     }
 
@@ -108,7 +109,7 @@ class GitHubClientTest {
         server.expect(requestTo(CONTENTS + "README.md"))
                 .andRespond(withSuccess("{\"type\":\"submodule\",\"path\":\"README.md\",\"sha\":\"s1\"}", APPLICATION_JSON));
 
-        assertThatThrownBy(() -> github.file("README.md")).isInstanceOf(GitHubException.class).hasMessage("Not a file: README.md");
+        assertThatThrownBy(() -> github.file("README.md")).isInstanceOf(DocumentSourceException.class).hasMessage("Not a file: README.md");
     }
 
     @Test

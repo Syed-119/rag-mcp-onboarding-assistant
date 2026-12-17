@@ -1,5 +1,7 @@
 package com.example.mcp;
 
+import com.example.mcp.exception.PathNotAllowedException;
+import com.example.mcp.exception.InvalidQueryException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.mcp.annotation.McpTool;
@@ -12,7 +14,7 @@ import java.util.List;
 import static com.example.mcp.GitHubClientTest.decodedQuery;
 import static com.example.mcp.GitHubClientTest.fileJson;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
@@ -58,8 +60,8 @@ class GitHubToolsTest {
 
     @Test
     void refusesPathTraversalWithoutCallingGitHub() {
-        assertThatIllegalArgumentException().isThrownBy(() -> tools.getFile("documentation/../.github/workflows/ci.yml"));
-        assertThatIllegalArgumentException().isThrownBy(() -> tools.getFileStatus(".github/workflows/ci.yml"));
+        assertThatThrownBy(() -> tools.getFile("documentation/../.github/workflows/ci.yml")).isInstanceOf(PathNotAllowedException.class);
+        assertThatThrownBy(() -> tools.getFileStatus(".github/workflows/ci.yml")).isInstanceOf(PathNotAllowedException.class);
         server.verify();
     }
 
@@ -101,8 +103,8 @@ class GitHubToolsTest {
 
     @Test
     void searchNeedsAtLeastOnePlainWord() {
-        assertThatIllegalArgumentException().isThrownBy(() -> tools.searchIssues("repo:octo/docs is:open", null));
-        assertThatIllegalArgumentException().isThrownBy(() -> tools.searchIssues(null, null));
+        assertThatThrownBy(() -> tools.searchIssues("repo:octo/docs is:open", null)).isInstanceOf(InvalidQueryException.class);
+        assertThatThrownBy(() -> tools.searchIssues(null, null)).isInstanceOf(InvalidQueryException.class);
         server.verify();
     }
 

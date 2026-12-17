@@ -1,5 +1,6 @@
 package com.example.mcp;
 
+import com.example.mcp.exception.DocumentSourceException;
 import com.example.mcp.config.GitHubProperties;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -40,7 +41,7 @@ public class GitHubClient {
         URI uri = repoUri().pathSegment("contents").pathSegment(path.split("/")).build().encode().toUri();
         Content content = get(uri, Content.class, "file " + path);
         if (!"file".equals(content.type()) || content.content() == null) {
-            throw new GitHubException("Not a file: " + path);
+            throw new DocumentSourceException("Not a file: " + path);
         }
         String text = new String(Base64.getMimeDecoder().decode(content.content()), StandardCharsets.UTF_8);
         return new RepoFile(content.path(), content.sha(), text, content.htmlUrl());
@@ -82,10 +83,10 @@ public class GitHubClient {
                         return type.cast(cached.body());
                     }
                     if (response.getStatusCode().isSameCodeAs(HttpStatus.NOT_FOUND)) {
-                        throw new GitHubException("Not found on GitHub: " + what);
+                        throw new DocumentSourceException("Not found on GitHub: " + what);
                     }
                     if (response.getStatusCode().isError()) {
-                        throw new GitHubException("GitHub returned " + response.getStatusCode().value() + " for " + what);
+                        throw new DocumentSourceException("GitHub returned " + response.getStatusCode().value() + " for " + what);
                     }
                     T body = response.bodyTo(type);
                     String etag = response.getHeaders().getETag();

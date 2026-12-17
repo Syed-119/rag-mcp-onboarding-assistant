@@ -1,12 +1,13 @@
 package com.example.mcp;
 
+import com.example.mcp.exception.PathNotAllowedException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PathPolicyTest {
 
@@ -27,7 +28,7 @@ class PathPolicyTest {
     @NullAndEmptySource
     @ValueSource(strings = {"   "})
     void requiresAPath(String path) {
-        assertThatIllegalArgumentException().isThrownBy(() -> policy.check(path)).withMessageContaining("required");
+        assertThatThrownBy(() -> policy.check(path)).isInstanceOf(PathNotAllowedException.class).hasMessageContaining("required");
     }
 
     @ParameterizedTest
@@ -42,12 +43,12 @@ class PathPolicyTest {
             "https://example.com/README.md",
             ".github/workflows/ci.yml"})
     void rejectsPathsThatAreNotPlainRelativeFiles(String path) {
-        assertThatIllegalArgumentException().isThrownBy(() -> policy.check(path)).withMessageContaining("not a plain");
+        assertThatThrownBy(() -> policy.check(path)).isInstanceOf(PathNotAllowedException.class).hasMessageContaining("not a plain");
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"pom.xml", "src/main/java/App.java", "readme.md", "documentation-old/x.adoc"})
     void rejectsFilesOutsideTheAllowlist(String path) {
-        assertThatIllegalArgumentException().isThrownBy(() -> policy.check(path)).withMessageContaining("outside");
+        assertThatThrownBy(() -> policy.check(path)).isInstanceOf(PathNotAllowedException.class).hasMessageContaining("outside");
     }
 }

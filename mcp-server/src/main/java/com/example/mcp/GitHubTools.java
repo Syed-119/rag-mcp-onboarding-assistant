@@ -1,5 +1,6 @@
 package com.example.mcp;
 
+import com.example.mcp.exception.InvalidQueryException;
 import com.example.mcp.config.AccessProperties;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpTool.McpAnnotations;
@@ -63,13 +64,13 @@ public class GitHubTools {
 
     static String plainTerms(String query) {
         if (query == null) {
-            throw new IllegalArgumentException("Search words are required");
+            throw new InvalidQueryException("Search words are required");
         }
         String terms = Arrays.stream(query.strip().split("\\s+"))
                 .filter(word -> !SEARCH_QUALIFIER.matcher(word).matches())
                 .collect(Collectors.joining(" "));
         if (terms.isBlank()) {
-            throw new IllegalArgumentException("Search words are required");
+            throw new InvalidQueryException("Search words are required");
         }
         return terms.length() > MAX_QUERY_LENGTH ? terms.substring(0, MAX_QUERY_LENGTH) : terms;
     }
