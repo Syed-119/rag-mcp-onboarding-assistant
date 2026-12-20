@@ -1,7 +1,6 @@
 package com.example.rag;
 
 import org.springframework.ai.document.Document;
-import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
@@ -23,7 +22,7 @@ import java.util.stream.Stream;
 @Component
 class EvidenceRunner implements CommandLineRunner {
 
-    private static final String[] QUESTIONS = {
+    static final String[] QUESTIONS = {
             "How do I build the project from source?",
             "How do I run the full test suite?",
             "What is the branching and pull request process for contributing?",
@@ -37,25 +36,28 @@ class EvidenceRunner implements CommandLineRunner {
     private static final String SEP = "======================================================================";
     private static final String BUILD = "2026-10-23f";  // bump when code changes, so a stale run is obvious
 
-    private final VectorStore store;
+    private final HybridRetriever retriever;
     private final RetrievalPipeline pipeline;
     private final int maxTokens;
     private final int only;           // 1..6 runs a single question probe (no files written); 0 runs all six
     private final int retrieveOnly;   // 1..6 prints the top-5 retrieved chunks and exits (no chat, no key)
     private final String dumpSource;  // non-empty: print the exact embedded text of every chunk from that source
+    private final boolean compareRetrieval;
     private final Path corpus = Path.of("corpus");
 
-    EvidenceRunner(VectorStore store, RetrievalPipeline pipeline,
+    EvidenceRunner(HybridRetriever retriever, RetrievalPipeline pipeline,
                    @Value("${spring.ai.anthropic.chat.options.max-tokens}") int maxTokens,
                    @Value("${evidence.only:0}") int only,
                    @Value("${evidence.retrieve-only:0}") int retrieveOnly,
-                   @Value("${evidence.dump-source:}") String dumpSource) {
-        this.store = store;
+                   @Value("${evidence.dump-source:}") String dumpSource,
+                   @Value("${evidence.compare-retrieval:false}") boolean compareRetrieval) {
+        this.retriever = retriever;
         this.pipeline = pipeline;
         this.maxTokens = maxTokens;
         this.only = only;
         this.retrieveOnly = retrieveOnly;
         this.dumpSource = dumpSource;
+        this.compareRetrieval = compareRetrieval;
     }
 
     @Override
@@ -63,12 +65,19 @@ class EvidenceRunner implements CommandLineRunner {
         System.out.println("EvidenceRunner build " + BUILD
                 + " — join-blocks text extraction, throw-on-empty, citation fails on zero.\n");
         List<Document> docs = Chunker.load(corpus);
-        store.add(docs);
+        retriever.index(docs);
         Set<String> realFiles = corpusFiles();
         System.out.println("Indexed " + docs.size() + " chunks from " + realFiles.size() + " corpus files.");
         long readmeChunks = docs.stream().filter(d -> "README.md".equals(d.getMetadata().get("source"))).count();
         System.out.println("Chunks indexed from README.md: " + readmeChunks + "\n");
 
+        if (compareRetrieval) {
+            String report = RetrievalComparison.report(retriever, QUESTIONS);
+            System.out.println(report);
+            Files.createDirectories(Path.of("evidence"));
+            Files.writeString(Path.of("evidence/retrieval-comparison.md"), report);
+            return;
+        }
         if (!dumpSource.isBlank()) {
             dumpEmbedded(docs, dumpSource);
             return;
@@ -110,7 +119,7 @@ class EvidenceRunner implements CommandLineRunner {
             if (out == maxTokens)
                 flags.add("Q" + (i + 1) + ": completion tokens equal max-tokens (" + maxTokens + ") — answer may be truncated.");
             if (chunkFiles.size() == 1)
-                flags.add("Q" + (i + 1) + ": all top-5 chunks came from a single file (" + chunkFiles.get(0) + ").");
+                flags.add("Q" + (i + 1) + ": all retrieved chunks came from a single file (" + chunkFiles.get(0) + ").");
         }
 
         double cost = totalIn * IN_RATE + totalOut * OUT_RATE;
@@ -145,10 +154,10 @@ class EvidenceRunner implements CommandLineRunner {
         if (k == 0) System.out.println("(no chunks indexed from that source)");
     }
 
-    /** Local-only diagnostic: show which 5 chunks a question retrieves, with source + heading path. */
+    /** Local-only diagnostic: show which chunks a question retrieves, with source + heading path. */
     private void retrieveProbe(String q, int n) {
         System.out.println(">>> RETRIEVE-ONLY PROBE for Q" + n + ": " + q);
-        System.out.println("(embedding + cosine search only — no chat call, no API key)\n");
+        System.out.println("(retrieval only — no chat call, no API key)\n");
         List<Document> top = pipeline.retrieve(q);
         for (int k = 0; k < top.size(); k++) {
             Document d = top.get(k);

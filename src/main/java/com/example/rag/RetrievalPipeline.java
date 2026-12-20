@@ -8,13 +8,11 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.document.Document;
-import org.springframework.ai.vectorstore.SearchRequest;
-import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/** Retrieve the top-5 chunks by cosine similarity, then answer strictly from them. */
+/** Retrieve chunks with the HybridRetriever, then answer strictly from them. */
 @Component
 class RetrievalPipeline {
 
@@ -28,16 +26,16 @@ class RetrievalPipeline {
               I don't know based on the provided documentation.
               Do not soften or work around that refusal.""";
 
-    private final VectorStore store;
+    private final HybridRetriever retriever;
     private final ChatModel chat;
 
-    RetrievalPipeline(VectorStore store, ChatModel chat) {
-        this.store = store;
+    RetrievalPipeline(HybridRetriever retriever, ChatModel chat) {
+        this.retriever = retriever;
         this.chat = chat;
     }
 
     List<Document> retrieve(String question) {
-        return store.similaritySearch(SearchRequest.builder().query(question).topK(5).build());
+        return retriever.retrieve(question);
     }
 
     Answer ask(String question, boolean dumpRaw) {
