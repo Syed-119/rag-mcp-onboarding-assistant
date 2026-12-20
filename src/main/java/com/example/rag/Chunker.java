@@ -11,6 +11,7 @@ import java.util.Deque;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -28,18 +29,25 @@ final class Chunker {
     private static final int OVERLAP = 300;
     private static final Pattern HEADING = Pattern.compile("^(#{1,6}|={1,6})\\s+(\\S.*?)\\s*$");
 
+    private static final Set<String> LICENCE_FILES = Set.of("LICENSE.md", "NOTICE.md");
+
     private Chunker() {}
 
     static List<Document> load(Path corpus) throws IOException {
         List<Document> out = new ArrayList<>();
         try (Stream<Path> files = Files.walk(corpus)) {
             List<Path> sorted = files.filter(Files::isRegularFile)
-                    .filter(f -> f.toString().endsWith(".md") || f.toString().endsWith(".adoc")).sorted().toList();
+                    .filter(f -> f.toString().endsWith(".md") || f.toString().endsWith(".adoc"))
+                    .filter(f -> !isLicenceFile(corpus, f)).sorted().toList();
             for (Path p : sorted) {
                 chunkFile(Files.readString(p), corpus.relativize(p).toString().replace('\\', '/'), out);
             }
         }
         return out;
+    }
+
+    private static boolean isLicenceFile(Path corpus, Path file) {
+        return file.getParent().equals(corpus) && LICENCE_FILES.contains(file.getFileName().toString());
     }
 
     private static void chunkFile(String text, String source, List<Document> out) {
