@@ -5,17 +5,20 @@ import org.springframework.ai.vectorstore.SimpleVectorStore;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import org.springframework.context.annotation.Bean;
 
 import java.util.Arrays;
 
 @SpringBootApplication
+@ConfigurationPropertiesScan
 public class EvidenceApplication {
 
     public static void main(String[] args) {
         // Retrieve-only / dump diagnostics never call the chat model, so they don't need a key.
         boolean noKeyNeeded = Arrays.stream(args)
-                .anyMatch(a -> a.startsWith("--evidence.retrieve-only") || a.startsWith("--evidence.dump-source"));
+                .anyMatch(a -> a.startsWith("--evidence.retrieve-only") || a.startsWith("--evidence.dump-source")
+                        || a.startsWith("--evidence.compare-retrieval"));
         String key = System.getenv("ANTHROPIC_API_KEY");
         if (!noKeyNeeded && (key == null || key.isBlank())) {
             System.err.println("""
