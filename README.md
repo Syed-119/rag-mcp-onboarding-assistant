@@ -21,7 +21,7 @@ support an answer.
 | Chat model | Anthropic **`claude-haiku-5-5`**, `max-tokens=2048` (via `spring-ai-starter-model-anthropic`) |
 | Embeddings | Local ONNX **all-MiniLM-L6-v2**, in-process, no key, no cost (via `spring-ai-starter-model-transformers`) |
 | Vector store | `SimpleVectorStore`, in memory |
-| Retrieval | Top-5 chunks by cosine similarity |
+| Retrieval | Top-8 chunks by cosine similarity, or hybrid vector + BM25 keyword search (`retrieval.mode`) |
 
 > **Note on temperature:** the spec asked for `temperature=0`, but `claude-haiku-5-5` (like all
 > Claude 5.x models) rejects every sampling parameter with a `400` — it only runs at its fixed
@@ -57,7 +57,7 @@ with their original paths preserved so citations are meaningful. 66 files total.
 
 ## Answering
 
-A single `RetrievalPipeline` retrieves the top-5 chunks and sends one prompt instructing the model
+A single `RetrievalPipeline` retrieves the top-8 chunks and sends one prompt instructing the model
 to answer only from the retrieved context, cite the source file and heading for every claim, and
 say plainly when the context does not support an answer. A citation that resolves to no real file,
 and an answer with **no citations at all**, both count as a citation-check failure (not a pass).
@@ -82,7 +82,17 @@ chunks used, the prompt/completion token counts, and the citation check. The ful
 
 - `evidence/answers.md` — full answers and per-question detail
 - `evidence/results.md` — a results table (with a column to mark answer correctness by hand) plus
-  automatic flags (no citations found; completion tokens hit `max-tokens`; all top-5 chunks from one file)
+  automatic flags (no citations found, completion tokens hit `max-tokens`, all retrieved chunks from one file)
+
+## Retrieval comparison
+
+`HYBRID` mode adds a BM25 keyword index and merges it with the vector results using reciprocal rank fusion. To compare it with plain vector search on the six pilot questions, with no API key needed:
+
+```bash
+mvn spring-boot:run -Dspring-boot.run.arguments=--evidence.compare-retrieval=true
+```
+
+This writes `evidence/retrieval-comparison.md`. A question counts as a hit only if a retrieved chunk contains the answer text. On the pilot, hybrid found the answer for 4 of 6 questions against 5 of 6 for vector search, so `VECTOR` stays the default until the full evaluation compares both.
 
 ## Last run totals
 
