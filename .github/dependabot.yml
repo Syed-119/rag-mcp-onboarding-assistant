@@ -1,0 +1,19 @@
+version: 2
+updates:
+  - package-ecosystem: maven
+    directories: [/, /mcp-server]
+    schedule:
+      interval: monthly
+    target-branch: develop
+    groups:
+      maven:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    target-branch: develop
+    groups:
+      github-actions:
+        patterns: ["*"]

@@ -1,5 +1,7 @@
 # JUnit 5 RAG — evidence prototype
 
+[![CI](https://github.com/Syed-119/rag-mcp-onboarding-assistant/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/Syed-119/rag-mcp-onboarding-assistant/actions/workflows/ci.yml)
+
 A deliberately minimal Retrieval-Augmented-Generation prototype whose only purpose is to
 produce screenshot evidence. One Maven module, no web UI, no database,
 no Docker. It indexes a slice of the public JUnit 5 documentation, answers six fixed questions
