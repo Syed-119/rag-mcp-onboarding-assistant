@@ -101,7 +101,7 @@ public class EvidenceRunner implements CommandLineRunner {
 
         boolean single = singleQuestion >= 1 && singleQuestion <= QUESTIONS.length;
         int from = single ? singleQuestion - 1 : 0, to = single ? singleQuestion : QUESTIONS.length;
-        if (single) System.out.println(">>> SINGLE-QUESTION PROBE: running singleQuestion Q" + singleQuestion + " (evidence/ and README not written)\n");
+        if (single) System.out.println(">>> SINGLE-QUESTION PROBE: running only Q" + singleQuestion + " (evidence/ and README not written)\n");
 
         StringBuilder answersMd = new StringBuilder("# Evidence — Answers\n\n");
         List<String[]> rows = new ArrayList<>();
@@ -172,7 +172,7 @@ public class EvidenceRunner implements CommandLineRunner {
 
     private void retrieveProbe(String q, int n) {
         System.out.println(">>> RETRIEVE-ONLY PROBE for Q" + n + ": " + q);
-        System.out.println("(retrieval singleQuestion — no chat call, no API key)\n");
+        System.out.println("(retrieval only — no chat call, no API key)\n");
         List<Document> top = pipeline.retrieve(q);
         for (int k = 0; k < top.size(); k++) {
             Document d = top.get(k);
