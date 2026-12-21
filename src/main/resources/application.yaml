@@ -1,0 +1,23 @@
+spring:
+  main:
+    web-application-type: none
+    banner-mode: "off"
+  ai:
+    anthropic:
+      api-key: ${ANTHROPIC_API_KEY:}
+      chat:
+        options:
+          model: claude-haiku-5-5
+          max-tokens: 2048
+          # temperature is not set because claude-haiku-5-5 rejects sampling parameters with a 400
+
+logging:
+  level:
+    root: WARN
+    com.example.rag: INFO
+
+retrieval:
+  mode: VECTOR
+  top-k: 8
+  candidates: 20
+  rrf-k: 60
