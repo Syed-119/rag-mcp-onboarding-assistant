@@ -1,5 +1,6 @@
-package com.example.rag;
+package com.example.rag.evaluation;
 
+import com.example.rag.retrieval.HybridRetriever;
 import org.springframework.ai.document.Document;
 
 import java.util.Arrays;
@@ -7,7 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.BiFunction;
 
-final class RetrievalComparison {
+public final class RetrievalComparison {
 
     static final List<List<String>> ANSWER_EVIDENCE = List.of(
             List.of("./gradlew build"),
@@ -26,7 +27,7 @@ final class RetrievalComparison {
             new Setup("Vector top-8", (r, q) -> r.vector(q, 8)),
             new Setup("Hybrid top-8", (r, q) -> r.hybrid(q, 8)));
 
-    static String report(HybridRetriever retriever, String[] questions) {
+    public static String report(HybridRetriever retriever, String[] questions) {
         int[][] ranks = new int[SETUPS.size()][questions.length];
         for (int s = 0; s < SETUPS.size(); s++) {
             for (int q = 0; q < questions.length; q++) {

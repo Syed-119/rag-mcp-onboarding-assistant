@@ -1,5 +1,9 @@
-package com.example.rag;
+package com.example.rag.cli;
 
+import com.example.rag.answering.RetrievalPipeline;
+import com.example.rag.evaluation.RetrievalComparison;
+import com.example.rag.retrieval.Chunker;
+import com.example.rag.retrieval.HybridRetriever;
 import org.springframework.ai.document.Document;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
@@ -19,9 +23,9 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 @Component
-class EvidenceRunner implements CommandLineRunner {
+public class EvidenceRunner implements CommandLineRunner {
 
-    static final String[] QUESTIONS = {
+    public static final String[] QUESTIONS = {
             "How do I build the project from source?",
             "How do I run the full test suite?",
             "What is the branching and pull request process for contributing?",

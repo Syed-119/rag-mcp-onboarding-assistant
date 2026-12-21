@@ -1,5 +1,6 @@
-package com.example.rag;
+package com.example.rag.answering;
 
+import com.example.rag.retrieval.HybridRetriever;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.metadata.Usage;
@@ -13,7 +14,7 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 
 @Component
-class RetrievalPipeline {
+public class RetrievalPipeline {
 
     private static final String SYSTEM = """
             You answer questions about the JUnit 5 documentation using ONLY the context provided below.
@@ -33,11 +34,11 @@ class RetrievalPipeline {
         this.chat = chat;
     }
 
-    List<Document> retrieve(String question) {
+    public List<Document> retrieve(String question) {
         return retriever.retrieve(question);
     }
 
-    Answer ask(String question, boolean dumpRaw) {
+    public Answer ask(String question, boolean dumpRaw) {
         List<Document> chunks = retrieve(question);
         String context = chunks.stream()
                 .map(d -> "[source: " + d.getMetadata().get("source") + " :: " + d.getMetadata().get("heading") + "]\n"
@@ -78,5 +79,5 @@ class RetrievalPipeline {
         }).reduce((a, b) -> a + "\n" + b).orElse("  (no generation blocks)");
     }
 
-    record Answer(String body, List<Document> chunks, Usage usage, String rawBlocks) {}
+    public record Answer(String body, List<Document> chunks, Usage usage, String rawBlocks) {}
 }

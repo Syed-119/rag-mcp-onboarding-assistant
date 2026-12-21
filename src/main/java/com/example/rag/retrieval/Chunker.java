@@ -1,4 +1,4 @@
-package com.example.rag;
+package com.example.rag.retrieval;
 
 import org.springframework.ai.document.Document;
 
@@ -16,7 +16,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-final class Chunker {
+public final class Chunker {
 
     private static final int CHUNK_CHARS = 3200;
     private static final int OVERLAP_CHARS = 300;
@@ -29,7 +29,7 @@ final class Chunker {
 
     private Chunker() {}
 
-    static List<Document> load(Path corpus) throws IOException {
+    public static List<Document> load(Path corpus) throws IOException {
         List<Document> out = new ArrayList<>();
         try (Stream<Path> files = Files.walk(corpus)) {
             List<Path> sorted = files.filter(Files::isRegularFile)
