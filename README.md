@@ -92,7 +92,7 @@ chunks used, the prompt/completion token counts, and the citation check. The ful
 mvn spring-boot:run -Dspring-boot.run.arguments=--evidence.compare-retrieval=true
 ```
 
-This writes `evidence/retrieval-comparison.md`. A question counts as a hit only if a retrieved chunk contains the answer text. On the pilot, hybrid found the answer for 4 of 6 questions against 5 of 6 for vector search, so `VECTOR` stays the default until the full evaluation compares both.
+This writes `evidence/retrieval-comparison.md`. A question counts as a hit only if a retrieved chunk contains the answer text. Keyword search uses Lucene's `EnglishAnalyzer` (standard English stop words and stemming) with BM25 scoring. On the pilot, hybrid found the answer for 5 of 6 questions, the same as vector search, but ranked it lower on average (mean reciprocal rank 0.58 against 0.62). It helped one question and hurt two, so `VECTOR` stays the default until the full evaluation compares both.
 
 ## Last run totals
 
