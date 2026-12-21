@@ -5,6 +5,7 @@ import com.example.rag.exception.NoContextRetrievedException;
 import com.example.rag.model.Answer;
 import com.example.rag.model.ChunkMetadata;
 import com.example.rag.retrieval.HybridRetriever;
+import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.metadata.Usage;
@@ -19,6 +20,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 @Component
+@RequiredArgsConstructor
 public class RetrievalPipeline {
 
     private static final String SYSTEM = """
@@ -35,11 +37,6 @@ public class RetrievalPipeline {
 
     private final HybridRetriever retriever;
     private final ChatModel chat;
-
-    RetrievalPipeline(HybridRetriever retriever, ChatModel chat) {
-        this.retriever = retriever;
-        this.chat = chat;
-    }
 
     public List<Document> retrieve(String question) {
         return retriever.retrieve(question);

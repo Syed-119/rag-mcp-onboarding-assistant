@@ -3,21 +3,19 @@ package com.example.rag.cli;
 import com.example.rag.answering.RetrievalPipeline;
 import com.example.rag.model.ChunkMetadata;
 import com.example.rag.model.EvaluationQuestion;
+import lombok.RequiredArgsConstructor;
 import org.springframework.ai.document.Document;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
 
 @Component
+@RequiredArgsConstructor
 public class Diagnostics {
 
     private static final int PREVIEW_CHARS = 140;
 
     private final RetrievalPipeline pipeline;
-
-    public Diagnostics(RetrievalPipeline pipeline) {
-        this.pipeline = pipeline;
-    }
 
     public void dumpEmbedded(List<Document> docs, String source) {
         System.out.println(">>> DUMP embedded text for source=" + source + " (exact bytes sent to the embedder)\n");

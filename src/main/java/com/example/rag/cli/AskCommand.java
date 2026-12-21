@@ -5,30 +5,25 @@ import com.example.rag.config.CorpusProperties;
 import com.example.rag.config.PricingProperties;
 import com.example.rag.evaluation.Citations;
 import com.example.rag.model.Answer;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 
 @Component
+@RequiredArgsConstructor
 public class AskCommand {
 
     private final RetrievalPipeline pipeline;
-    private final Path corpus;
+    private final CorpusProperties corpus;
     private final PricingProperties pricing;
-
-    public AskCommand(RetrievalPipeline pipeline, CorpusProperties corpus, PricingProperties pricing) {
-        this.pipeline = pipeline;
-        this.corpus = corpus.path();
-        this.pricing = pricing;
-    }
 
     public void ask(String question) throws IOException {
         Answer answer = pipeline.ask(question);
         List<String> cited = Citations.extract(answer.body());
-        String status = Citations.status(cited, Citations.corpusFiles(corpus));
+        String status = Citations.status(cited, Citations.corpusFiles(corpus.path()));
         System.out.println(format(question, answer.body(), cited, status, answer.inputTokens(), answer.outputTokens(), pricing));
     }
 

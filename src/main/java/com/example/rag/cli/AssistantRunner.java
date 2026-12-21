@@ -8,6 +8,7 @@ import com.example.rag.exception.UnknownQuestionException;
 import com.example.rag.model.EvaluationQuestion;
 import com.example.rag.retrieval.Chunker;
 import com.example.rag.retrieval.HybridRetriever;
+import lombok.RequiredArgsConstructor;
 import org.springframework.ai.document.Document;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
@@ -15,10 +16,10 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.List;
 
 @Component
+@RequiredArgsConstructor
 public class AssistantRunner implements ApplicationRunner {
 
     private static final String MISSING_KEY = """
@@ -33,20 +34,10 @@ public class AssistantRunner implements ApplicationRunner {
     private final Diagnostics diagnostics;
     private final AskCommand askCommand;
     private final QuestionSet questionSet;
-    private final Path corpus;
-    private final String apiKey;
+    private final CorpusProperties corpus;
 
-    public AssistantRunner(HybridRetriever retriever, EvaluationRunner evaluation, Diagnostics diagnostics, AskCommand askCommand,
-                           QuestionSet questionSet, CorpusProperties corpus,
-                           @Value("${spring.ai.anthropic.api-key:}") String apiKey) {
-        this.retriever = retriever;
-        this.evaluation = evaluation;
-        this.diagnostics = diagnostics;
-        this.askCommand = askCommand;
-        this.questionSet = questionSet;
-        this.corpus = corpus.path();
-        this.apiKey = apiKey;
-    }
+    @Value("${spring.ai.anthropic.api-key:}")
+    private final String apiKey;
 
     @Override
     public void run(ApplicationArguments args) throws IOException {
@@ -54,9 +45,9 @@ public class AssistantRunner implements ApplicationRunner {
         if (mode.needsChatModel() && apiKey.isBlank()) {
             throw new IllegalStateException(MISSING_KEY);
         }
-        List<Document> docs = Chunker.load(corpus);
+        List<Document> docs = Chunker.load(corpus.path());
         retriever.index(docs);
-        System.out.println("Indexed " + docs.size() + " chunks from " + Citations.corpusFiles(corpus).size() + " corpus files.\n");
+        System.out.println("Indexed " + docs.size() + " chunks from " + Citations.corpusFiles(corpus.path()).size() + " corpus files.\n");
 
         switch (mode) {
             case EVALUATE -> evaluation.runAll();

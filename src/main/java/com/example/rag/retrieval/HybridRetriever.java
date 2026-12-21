@@ -1,6 +1,7 @@
 package com.example.rag.retrieval;
 
 import com.example.rag.config.RetrievalProperties;
+import lombok.RequiredArgsConstructor;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
@@ -9,16 +10,12 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 
 @Component
+@RequiredArgsConstructor
 public class HybridRetriever {
 
     private final VectorStore vectors;
     private final KeywordIndex keywords = new KeywordIndex();
     private final RetrievalProperties props;
-
-    public HybridRetriever(VectorStore vectors, RetrievalProperties props) {
-        this.vectors = vectors;
-        this.props = props;
-    }
 
     public void index(List<Document> docs) {
         vectors.add(docs);

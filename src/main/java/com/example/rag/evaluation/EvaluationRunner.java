@@ -9,6 +9,7 @@ import com.example.rag.model.Answer;
 import com.example.rag.model.ChunkMetadata;
 import com.example.rag.model.EvaluationQuestion;
 import com.example.rag.retrieval.HybridRetriever;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -20,6 +21,7 @@ import java.util.List;
 import java.util.Set;
 
 @Component
+@RequiredArgsConstructor
 public class EvaluationRunner {
 
     private static final Path README = Path.of("README.md");
@@ -30,28 +32,18 @@ public class EvaluationRunner {
     private final RetrievalPipeline pipeline;
     private final HybridRetriever retriever;
     private final QuestionSet questionSet;
-    private final Path corpus;
-    private final Path outputDir;
+    private final CorpusProperties corpus;
+    private final EvaluationProperties evaluation;
     private final PricingProperties pricing;
-    private final int maxTokens;
 
-    public EvaluationRunner(RetrievalPipeline pipeline, HybridRetriever retriever, QuestionSet questionSet,
-                            CorpusProperties corpus, EvaluationProperties evaluation, PricingProperties pricing,
-                            @Value("${spring.ai.anthropic.chat.options.max-tokens}") int maxTokens) {
-        this.pipeline = pipeline;
-        this.retriever = retriever;
-        this.questionSet = questionSet;
-        this.corpus = corpus.path();
-        this.outputDir = evaluation.outputDir();
-        this.pricing = pricing;
-        this.maxTokens = maxTokens;
-    }
+    @Value("${spring.ai.anthropic.chat.options.max-tokens}")
+    private final int maxTokens;
 
     public void runAll() throws IOException {
         Run run = ask(questionSet.all(), false);
-        Files.createDirectories(outputDir);
-        Files.writeString(outputDir.resolve(ANSWERS_FILE), EvaluationReport.answersFile(run.blocks(), run.summary()));
-        Files.writeString(outputDir.resolve(RESULTS_FILE), EvaluationReport.resultsFile(run.rows(), run.flags()));
+        Files.createDirectories(evaluation.outputDir());
+        Files.writeString(evaluation.outputDir().resolve(ANSWERS_FILE), EvaluationReport.answersFile(run.blocks(), run.summary()));
+        Files.writeString(evaluation.outputDir().resolve(RESULTS_FILE), EvaluationReport.resultsFile(run.rows(), run.flags()));
         if (Files.exists(README)) {
             Files.writeString(README, EvaluationReport.withTotals(Files.readString(README), run.summary()));
         }
@@ -67,14 +59,14 @@ public class EvaluationRunner {
     public void compareRetrieval() throws IOException {
         String report = RetrievalComparison.report(retriever, questionSet.all());
         System.out.println(report);
-        Files.createDirectories(outputDir);
-        Files.writeString(outputDir.resolve(COMPARISON_FILE), report);
+        Files.createDirectories(evaluation.outputDir());
+        Files.writeString(evaluation.outputDir().resolve(COMPARISON_FILE), report);
     }
 
     private record Run(List<String> blocks, List<EvaluationReport.Row> rows, List<String> flags, String summary) {}
 
     private Run ask(List<EvaluationQuestion> questions, boolean showRawResponse) throws IOException {
-        Set<String> corpusFiles = Citations.corpusFiles(corpus);
+        Set<String> corpusFiles = Citations.corpusFiles(corpus.path());
         List<String> blocks = new ArrayList<>();
         List<EvaluationReport.Row> rows = new ArrayList<>();
         List<String> flags = new ArrayList<>();

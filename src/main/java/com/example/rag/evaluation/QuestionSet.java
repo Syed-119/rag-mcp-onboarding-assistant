@@ -3,6 +3,7 @@ package com.example.rag.evaluation;
 import com.example.rag.config.EvaluationProperties;
 import com.example.rag.exception.InvalidQuestionSetException;
 import com.example.rag.model.EvaluationQuestion;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
@@ -18,6 +19,7 @@ import java.util.Optional;
 import java.util.Set;
 
 @Component
+@RequiredArgsConstructor
 public class QuestionSet {
 
     private static final String QUESTIONS = "questions";
@@ -25,16 +27,12 @@ public class QuestionSet {
     private static final String QUESTION = "question";
     private static final String ANSWER_EVIDENCE = "answer-evidence";
 
-    private final Path file;
+    private final EvaluationProperties props;
     private List<EvaluationQuestion> questions;
-
-    public QuestionSet(EvaluationProperties props) {
-        this.file = props.questions();
-    }
 
     public List<EvaluationQuestion> all() {
         if (questions == null) {
-            questions = load(file);
+            questions = load(props.questions());
         }
         return questions;
     }
