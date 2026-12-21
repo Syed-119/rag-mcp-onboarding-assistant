@@ -35,14 +35,21 @@ class EvidenceRunner implements CommandLineRunner {
     private static final Pattern CITE = Pattern.compile("[\\w./-]+\\.(?:md|adoc)");
     private static final String SEP = "======================================================================";
     private static final String BUILD = "2026-10-23f";  // bump when code changes, so a stale run is obvious
+    private static final String MISSING_KEY = """
+            ANTHROPIC_API_KEY is not set.
+            This mode needs an Anthropic API key for the chat model (embeddings are local and free).
+            Export your key and re-run, e.g.:
+                export ANTHROPIC_API_KEY=sk-ant-...
+                mvn spring-boot:run""";
 
     private final HybridRetriever retriever;
     private final RetrievalPipeline pipeline;
     private final int maxTokens;
     private final int only;           // 1..6 runs a single question probe (no files written); 0 runs all six
-    private final int retrieveOnly;   // 1..6 prints the top-5 retrieved chunks and exits (no chat, no key)
+    private final int retrieveOnly;   // 1..6 prints the retrieved chunks and exits (no chat, no key)
     private final String dumpSource;  // non-empty: print the exact embedded text of every chunk from that source
     private final boolean compareRetrieval;
+    private final String apiKey;
     private final Path corpus = Path.of("corpus");
 
     EvidenceRunner(HybridRetriever retriever, RetrievalPipeline pipeline,
@@ -50,7 +57,8 @@ class EvidenceRunner implements CommandLineRunner {
                    @Value("${evidence.only:0}") int only,
                    @Value("${evidence.retrieve-only:0}") int retrieveOnly,
                    @Value("${evidence.dump-source:}") String dumpSource,
-                   @Value("${evidence.compare-retrieval:false}") boolean compareRetrieval) {
+                   @Value("${evidence.compare-retrieval:false}") boolean compareRetrieval,
+                   @Value("${spring.ai.anthropic.api-key:}") String apiKey) {
         this.retriever = retriever;
         this.pipeline = pipeline;
         this.maxTokens = maxTokens;
@@ -58,10 +66,14 @@ class EvidenceRunner implements CommandLineRunner {
         this.retrieveOnly = retrieveOnly;
         this.dumpSource = dumpSource;
         this.compareRetrieval = compareRetrieval;
+        this.apiKey = apiKey;
     }
 
     @Override
     public void run(String... args) throws IOException {
+        if (needsChatModel() && apiKey.isBlank()) {
+            throw new IllegalStateException(MISSING_KEY);
+        }
         System.out.println("EvidenceRunner build " + BUILD
                 + " — join-blocks text extraction, throw-on-empty, citation fails on zero.\n");
         List<Document> docs = Chunker.load(corpus);
@@ -136,6 +148,11 @@ class EvidenceRunner implements CommandLineRunner {
         Files.writeString(Path.of("evidence/answers.md"), answersMd + "\n## Run totals\n\n```\n" + summary + "```\n");
         Files.writeString(Path.of("evidence/results.md"), results(rows, flags));
         updateReadme(summary);
+    }
+
+    private boolean needsChatModel() {
+        boolean retrieveOnlyMode = retrieveOnly >= 1 && retrieveOnly <= QUESTIONS.length;
+        return !compareRetrieval && dumpSource.isBlank() && !retrieveOnlyMode;
     }
 
     /** Local-only diagnostic: print the EXACT string sent to the embedding model for each chunk of a source. */
