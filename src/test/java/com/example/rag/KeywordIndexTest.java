@@ -27,6 +27,22 @@ class KeywordIndexTest {
     }
 
     @Test
+    void matchesDifferentFormsOfTheSameWord() {
+        KeywordIndex index = new KeywordIndex();
+        index.add(List.of(doc("built", "All modules can be built and tested with the Gradle Wrapper"), doc("other", "nested classes")));
+
+        assertThat(index.search("how are modules tests run", 2)).extracting(Document::getId).containsExactly("built");
+    }
+
+    @Test
+    void ignoresQueriesMadeOnlyOfStopWords() {
+        KeywordIndex index = new KeywordIndex();
+        index.add(List.of(doc("a", "the build is in the repository")));
+
+        assertThat(index.search("the is in", 5)).isEmpty();
+    }
+
+    @Test
     void returnsNothingWhenNoTermMatches() {
         KeywordIndex index = new KeywordIndex();
         index.add(List.of(doc("a", "gradle build")));
@@ -43,8 +59,10 @@ class KeywordIndexTest {
     }
 
     @Test
-    void tokenizesCaseInsensitivelyAndDropsStopWordsAndPunctuation() {
-        assertThat(KeywordIndex.tokenize("How do I run ./gradlew Build?"))
-                .containsExactly("run", "gradlew", "build");
+    void handlesQueriesWithSearchSyntaxCharacters() {
+        KeywordIndex index = new KeywordIndex();
+        index.add(List.of(doc("a", "register with @ExtendWith(MyExtension.class)")));
+
+        assertThat(index.search("@ExtendWith(MyExtension.class) AND OR \"", 5)).extracting(Document::getId).containsExactly("a");
     }
 }
