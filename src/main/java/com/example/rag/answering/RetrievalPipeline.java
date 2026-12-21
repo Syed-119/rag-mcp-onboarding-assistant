@@ -1,5 +1,6 @@
 package com.example.rag.answering;
 
+import com.example.rag.model.ChunkMetadata;
 import com.example.rag.retrieval.HybridRetriever;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
@@ -41,7 +42,7 @@ public class RetrievalPipeline {
     public Answer ask(String question, boolean dumpRaw) {
         List<Document> chunks = retrieve(question);
         String context = chunks.stream()
-                .map(d -> "[source: " + d.getMetadata().get("source") + " :: " + d.getMetadata().get("heading") + "]\n"
+                .map(d -> "[source: " + d.getMetadata().get(ChunkMetadata.SOURCE) + " :: " + d.getMetadata().get(ChunkMetadata.HEADING) + "]\n"
                         + d.getText())
                 .reduce((a, b) -> a + "\n\n----------\n\n" + b)
                 .orElse("(no context retrieved)");

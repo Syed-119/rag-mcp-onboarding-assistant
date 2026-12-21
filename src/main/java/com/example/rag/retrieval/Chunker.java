@@ -1,5 +1,6 @@
 package com.example.rag.retrieval;
 
+import com.example.rag.model.ChunkMetadata;
 import org.springframework.ai.document.Document;
 
 import java.io.IOException;
@@ -24,7 +25,7 @@ public final class Chunker {
 
     private static final String MARKDOWN = ".md";
     private static final String ASCIIDOC = ".adoc";
-    private static final List<String> DOC_EXTENSIONS = List.of(MARKDOWN, ASCIIDOC);
+    public static final List<String> DOC_EXTENSIONS = List.of(MARKDOWN, ASCIIDOC);
     private static final Set<String> LICENCE_FILES = Set.of("LICENSE" + MARKDOWN, "NOTICE" + MARKDOWN);
 
     private Chunker() {}
@@ -100,7 +101,7 @@ public final class Chunker {
             String headingContext = headings.isEmpty() ? docTitle : docTitle + " > " + String.join(" | ", headings);
             String textWithHeadings = headingContext + "\n\n" + piece.strip();
             out.add(Document.builder().text(textWithHeadings)
-                    .metadata(Map.of("source", source, "heading", headingContext, "title", docTitle)).build());
+                    .metadata(Map.of(ChunkMetadata.SOURCE, source, ChunkMetadata.HEADING, headingContext, ChunkMetadata.TITLE, docTitle)).build());
             if (end == body.length()) break;
         }
     }

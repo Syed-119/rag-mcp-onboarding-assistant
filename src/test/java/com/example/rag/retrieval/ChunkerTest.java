@@ -1,5 +1,6 @@
 package com.example.rag.retrieval;
 
+import com.example.rag.model.ChunkMetadata;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.ai.document.Document;
@@ -21,7 +22,7 @@ class ChunkerTest {
         Files.writeString(corpus.resolve("docs/guide.adoc"), "= Guide\nwrite tests");
 
         assertThat(Chunker.load(corpus))
-                .extracting(d -> (String) d.getMetadata().get("source"))
+                .extracting(d -> (String) d.getMetadata().get(ChunkMetadata.SOURCE))
                 .containsExactlyInAnyOrder("README.md", "docs/guide.adoc");
     }
 
@@ -31,6 +32,6 @@ class ChunkerTest {
 
         Document chunk = Chunker.load(corpus).getFirst();
 
-        assertThat((String) chunk.getMetadata().get("heading")).contains("Building from Source");
+        assertThat((String) chunk.getMetadata().get(ChunkMetadata.HEADING)).contains("Building from Source");
     }
 }
