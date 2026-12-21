@@ -8,5 +8,5 @@ import java.nio.file.Path;
 
 @Validated
 @ConfigurationProperties("evaluation")
-public record EvaluationProperties(@NotNull Path questions, @NotNull Path outputDir) {
+public record EvaluationProperties(@NotNull Path questions, @NotNull Path outputDir, @NotNull Path readme) {
 }

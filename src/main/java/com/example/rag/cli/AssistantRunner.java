@@ -1,40 +1,27 @@
 package com.example.rag.cli;
 
-import com.example.rag.config.CorpusProperties;
-import com.example.rag.evaluation.Citations;
-import com.example.rag.evaluation.EvaluationRunner;
-import com.example.rag.evaluation.QuestionSet;
-import com.example.rag.exception.UnknownQuestionException;
-import com.example.rag.model.EvaluationQuestion;
-import com.example.rag.retrieval.Chunker;
-import com.example.rag.retrieval.HybridRetriever;
+import com.example.rag.exception.MissingApiKeyException;
+import com.example.rag.service.AssistantService;
+import com.example.rag.service.DiagnosticsService;
+import com.example.rag.service.EvaluationService;
+import com.example.rag.service.IndexService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.ai.document.Document;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
-import java.util.List;
 
 @Component
 @RequiredArgsConstructor
 public class AssistantRunner implements ApplicationRunner {
 
-    private static final String MISSING_KEY = """
-            ANTHROPIC_API_KEY is not set.
-            This mode needs an Anthropic API key for the chat model (embeddings are local and free).
-            Export your key and re-run, e.g.:
-                export ANTHROPIC_API_KEY=sk-ant-...
-                mvn spring-boot:run""";
-
-    private final HybridRetriever retriever;
-    private final EvaluationRunner evaluation;
-    private final Diagnostics diagnostics;
-    private final AskCommand askCommand;
-    private final QuestionSet questionSet;
-    private final CorpusProperties corpus;
+    private final IndexService index;
+    private final AssistantService assistant;
+    private final EvaluationService evaluation;
+    private final DiagnosticsService diagnostics;
+    private final ConsoleView view;
 
     @Value("${spring.ai.anthropic.api-key:}")
     private final String apiKey;
@@ -43,23 +30,17 @@ public class AssistantRunner implements ApplicationRunner {
     public void run(ApplicationArguments args) throws IOException {
         RunMode mode = RunMode.from(args);
         if (mode.needsChatModel() && apiKey.isBlank()) {
-            throw new IllegalStateException(MISSING_KEY);
+            throw new MissingApiKeyException();
         }
-        List<Document> docs = Chunker.load(corpus.path());
-        retriever.index(docs);
-        System.out.println("Indexed " + docs.size() + " chunks from " + Citations.corpusFiles(corpus.path()).size() + " corpus files.\n");
+        view.indexed(index.indexCorpus());
 
         switch (mode) {
-            case EVALUATE -> evaluation.runAll();
-            case ASK -> askCommand.ask(mode.value(args));
-            case QUESTION -> evaluation.runOne(mode.value(args));
-            case RETRIEVE_ONLY -> diagnostics.retrieveProbe(question(mode.value(args)));
-            case DUMP_SOURCE -> diagnostics.dumpEmbedded(docs, mode.value(args));
-            case COMPARE_RETRIEVAL -> evaluation.compareRetrieval();
+            case EVALUATE -> view.evaluation(evaluation.evaluateAndRecord());
+            case ASK -> view.answer(assistant.ask(mode.value(args)));
+            case QUESTION -> view.probe(evaluation.evaluateOne(mode.value(args)));
+            case RETRIEVE_ONLY -> view.retrieved(diagnostics.retrieve(mode.value(args)));
+            case DUMP_SOURCE -> view.embedded(mode.value(args), diagnostics.chunksFrom(mode.value(args)));
+            case COMPARE_RETRIEVAL -> view.comparison(evaluation.compareRetrieval());
         }
-    }
-
-    private EvaluationQuestion question(String id) {
-        return questionSet.byId(id).orElseThrow(() -> new UnknownQuestionException(id));
     }
 }

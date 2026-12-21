@@ -15,7 +15,7 @@ class QuestionSetTest {
 
     @Test
     void loadsThePilotQuestionsWithAnswerEvidence() {
-        QuestionSet set = new QuestionSet(new EvaluationProperties(Path.of("evaluation/questions.yaml"), Path.of("evidence")));
+        QuestionSet set = new QuestionSet(new EvaluationProperties(Path.of("evaluation/questions.yaml"), Path.of("evidence"), Path.of("README.md")));
 
         assertThat(set.all()).hasSize(6).allSatisfy(q -> assertThat(q.answerEvidence()).isNotEmpty());
         assertThat(set.byId("q6")).map(EvaluationQuestion::question)

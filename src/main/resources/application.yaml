@@ -27,6 +27,7 @@ corpus:
 evaluation:
   questions: evaluation/questions.yaml
   output-dir: evidence
+  readme: README.md
 
 pricing:
   input-usd-per-million-tokens: 0.10
