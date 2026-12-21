@@ -4,9 +4,11 @@ import com.example.rag.config.PricingProperties;
 import com.example.rag.evaluation.Citations;
 import com.example.rag.model.Answer;
 import com.example.rag.model.AskResult;
+import com.example.rag.model.IndexStats;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.support.ResourceBundleMessageSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
@@ -16,9 +18,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class ConsoleViewTest {
 
-    private final ConsoleView view = new ConsoleView(new PricingProperties(0.10, 0.50));
+    private final ConsoleView view = new ConsoleView(messages(), new PricingProperties(0.10, 0.50));
     private final ByteArrayOutputStream captured = new ByteArrayOutputStream();
     private PrintStream original;
+
+    private static ResourceBundleMessageSource messages() {
+        ResourceBundleMessageSource source = new ResourceBundleMessageSource();
+        source.setBasename("messages");
+        source.setDefaultEncoding("UTF-8");
+        return source;
+    }
 
     @BeforeEach
     void captureOutput() {
@@ -46,6 +55,13 @@ class ConsoleViewTest {
                 Citation check: yes
                 Tokens: 5000 in, 300 out, cost $0.0007
                 """);
+    }
+
+    @Test
+    void printsNumbersWithoutThousandsSeparators() {
+        view.indexed(new IndexStats(1820, 69));
+
+        assertThat(captured.toString()).isEqualTo("Indexed 1820 chunks from 69 corpus files.\n\n");
     }
 
     @Test
