@@ -1,6 +1,9 @@
 package com.example.rag.cli;
 
 import com.example.rag.answering.RetrievalPipeline;
+import com.example.rag.config.CorpusProperties;
+import com.example.rag.config.EvaluationProperties;
+import com.example.rag.config.PricingProperties;
 import com.example.rag.evaluation.RetrievalComparison;
 import com.example.rag.retrieval.Chunker;
 import com.example.rag.retrieval.HybridRetriever;
@@ -33,8 +36,6 @@ public class EvidenceRunner implements CommandLineRunner {
             "Which extension points (callback interfaces) can a custom extension implement?",
             "How do I register a custom extension so that JUnit uses it?"
     };
-    private static final double HAIKU_USD_PER_INPUT_TOKEN = 0.10 / 1_000_000.0;
-    private static final double HAIKU_USD_PER_OUTPUT_TOKEN = 0.50 / 1_000_000.0;
     private static final Pattern CITE = Pattern.compile("[\\w./-]+\\.(?:md|adoc)");
     private static final String SEP = "======================================================================";
     private static final String MISSING_KEY = """
@@ -52,9 +53,12 @@ public class EvidenceRunner implements CommandLineRunner {
     private final String dumpSourceFile;
     private final boolean compareRetrieval;
     private final String apiKey;
-    private final Path corpus = Path.of("corpus");
+    private final Path corpus;
+    private final Path outputDir;
+    private final PricingProperties pricing;
 
     EvidenceRunner(HybridRetriever retriever, RetrievalPipeline pipeline,
+                   CorpusProperties corpusProps, EvaluationProperties evaluationProps, PricingProperties pricing,
                    @Value("${spring.ai.anthropic.chat.options.max-tokens}") int maxTokens,
                    @Value("${evidence.only:0}") int singleQuestion,
                    @Value("${evidence.retrieve-only:0}") int retrieveOnlyQuestion,
@@ -69,6 +73,9 @@ public class EvidenceRunner implements CommandLineRunner {
         this.dumpSourceFile = dumpSourceFile;
         this.compareRetrieval = compareRetrieval;
         this.apiKey = apiKey;
+        this.corpus = corpusProps.path();
+        this.outputDir = evaluationProps.outputDir();
+        this.pricing = pricing;
     }
 
     @Override
@@ -86,8 +93,8 @@ public class EvidenceRunner implements CommandLineRunner {
         if (compareRetrieval) {
             String report = RetrievalComparison.report(retriever, QUESTIONS);
             System.out.println(report);
-            Files.createDirectories(Path.of("evidence"));
-            Files.writeString(Path.of("evidence/retrieval-comparison.md"), report);
+            Files.createDirectories(outputDir);
+            Files.writeString(outputDir.resolve("retrieval-comparison.md"), report);
             return;
         }
         if (!dumpSourceFile.isBlank()) {
@@ -134,19 +141,19 @@ public class EvidenceRunner implements CommandLineRunner {
                 flags.add("Q" + (i + 1) + ": all retrieved chunks came from a single file (" + chunkFiles.get(0) + ").");
         }
 
-        double cost = totalIn * HAIKU_USD_PER_INPUT_TOKEN + totalOut * HAIKU_USD_PER_OUTPUT_TOKEN;
+        double cost = pricing.costUsd(totalIn, totalOut);
         String summary = String.format(Locale.US,
-                "Total prompt (input) tokens:      %d%nTotal completion (output) tokens: %d%nRun cost @ Claude Haiku 5.5 ($0.10/M in, $0.50/M out): $%.4f%n",
-                totalIn, totalOut, cost);
+                "Total prompt (input) tokens:      %d%nTotal completion (output) tokens: %d%nRun cost @ Claude Haiku 5.5 ($%.2f/M in, $%.2f/M out): $%.4f%n",
+                totalIn, totalOut, pricing.inputUsdPerMillionTokens(), pricing.outputUsdPerMillionTokens(), cost);
         System.out.println(SEP + "\n" + summary);
 
         if (single) {
             System.out.println("(probe run — evidence/ and README not written)");
             return;
         }
-        Files.createDirectories(Path.of("evidence"));
-        Files.writeString(Path.of("evidence/answers.md"), answersMd + "\n## Run totals\n\n```\n" + summary + "```\n");
-        Files.writeString(Path.of("evidence/results.md"), results(rows, flags));
+        Files.createDirectories(outputDir);
+        Files.writeString(outputDir.resolve("answers.md"), answersMd + "\n## Run totals\n\n```\n" + summary + "```\n");
+        Files.writeString(outputDir.resolve("results.md"), results(rows, flags));
         updateReadme(summary);
     }
 
