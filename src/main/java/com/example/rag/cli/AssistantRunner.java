@@ -31,16 +31,18 @@ public class AssistantRunner implements ApplicationRunner {
     private final HybridRetriever retriever;
     private final EvaluationRunner evaluation;
     private final Diagnostics diagnostics;
+    private final AskCommand askCommand;
     private final QuestionSet questionSet;
     private final Path corpus;
     private final String apiKey;
 
-    public AssistantRunner(HybridRetriever retriever, EvaluationRunner evaluation, Diagnostics diagnostics,
+    public AssistantRunner(HybridRetriever retriever, EvaluationRunner evaluation, Diagnostics diagnostics, AskCommand askCommand,
                            QuestionSet questionSet, CorpusProperties corpus,
                            @Value("${spring.ai.anthropic.api-key:}") String apiKey) {
         this.retriever = retriever;
         this.evaluation = evaluation;
         this.diagnostics = diagnostics;
+        this.askCommand = askCommand;
         this.questionSet = questionSet;
         this.corpus = corpus.path();
         this.apiKey = apiKey;
@@ -58,6 +60,7 @@ public class AssistantRunner implements ApplicationRunner {
 
         switch (mode) {
             case EVALUATE -> evaluation.runAll();
+            case ASK -> askCommand.ask(mode.value(args));
             case QUESTION -> evaluation.runOne(mode.value(args));
             case RETRIEVE_ONLY -> diagnostics.retrieveProbe(question(mode.value(args)));
             case DUMP_SOURCE -> diagnostics.dumpEmbedded(docs, mode.value(args));

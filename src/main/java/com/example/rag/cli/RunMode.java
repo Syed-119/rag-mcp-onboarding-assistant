@@ -9,19 +9,20 @@ import java.util.stream.Collectors;
 
 public enum RunMode {
 
-    EVALUATE(null, false, true),
-    QUESTION("question", true, true),
-    RETRIEVE_ONLY("retrieve-only", true, false),
-    DUMP_SOURCE("dump-source", true, false),
-    COMPARE_RETRIEVAL("compare-retrieval", false, false);
+    EVALUATE(null, null, true),
+    ASK("ask", "\"How do I run the tests?\"", true),
+    QUESTION("question", "Q2", true),
+    RETRIEVE_ONLY("retrieve-only", "Q2", false),
+    DUMP_SOURCE("dump-source", "README.md", false),
+    COMPARE_RETRIEVAL("compare-retrieval", null, false);
 
     private final String option;
-    private final boolean takesValue;
+    private final String exampleValue;
     private final boolean needsChatModel;
 
-    RunMode(String option, boolean takesValue, boolean needsChatModel) {
+    RunMode(String option, String exampleValue, boolean needsChatModel) {
         this.option = option;
-        this.takesValue = takesValue;
+        this.exampleValue = exampleValue;
         this.needsChatModel = needsChatModel;
     }
 
@@ -33,7 +34,7 @@ public enum RunMode {
             throw new InvalidOptionException("Use only one of " + chosen.stream().map(m -> "--" + m.option).collect(Collectors.joining(", ")));
         }
         RunMode mode = chosen.isEmpty() ? EVALUATE : chosen.getFirst();
-        if (mode.takesValue) {
+        if (mode.exampleValue != null) {
             mode.value(args);
         }
         return mode;
@@ -42,7 +43,7 @@ public enum RunMode {
     public String value(ApplicationArguments args) {
         List<String> values = args.getOptionValues(option);
         if (values == null || values.size() != 1 || values.getFirst().isBlank()) {
-            throw new InvalidOptionException("--" + option + " needs one value, e.g. --" + option + "=Q2");
+            throw new InvalidOptionException("--" + option + " needs one value, e.g. --" + option + "=" + exampleValue);
         }
         return values.getFirst().strip();
     }
