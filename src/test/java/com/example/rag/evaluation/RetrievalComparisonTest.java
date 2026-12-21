@@ -1,6 +1,5 @@
 package com.example.rag.evaluation;
 
-import com.example.rag.cli.EvidenceRunner;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.document.Document;
 
@@ -22,10 +21,5 @@ class RetrievalComparisonTest {
     @Test
     void returnsZeroWhenNoChunkContainsTheAnswer() {
         assertThat(RetrievalComparison.firstRelevantRank(results, List.of("@ExtendWith"))).isZero();
-    }
-
-    @Test
-    void hasAnswerEvidenceForEveryPilotQuestion() {
-        assertThat(RetrievalComparison.ANSWER_EVIDENCE).hasSize(EvidenceRunner.QUESTIONS.length);
     }
 }

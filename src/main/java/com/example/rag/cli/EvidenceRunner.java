@@ -4,7 +4,9 @@ import com.example.rag.answering.RetrievalPipeline;
 import com.example.rag.config.CorpusProperties;
 import com.example.rag.config.EvaluationProperties;
 import com.example.rag.config.PricingProperties;
+import com.example.rag.evaluation.QuestionSet;
 import com.example.rag.evaluation.RetrievalComparison;
+import com.example.rag.model.EvaluationQuestion;
 import com.example.rag.retrieval.Chunker;
 import com.example.rag.retrieval.HybridRetriever;
 import org.springframework.ai.document.Document;
@@ -28,14 +30,6 @@ import java.util.stream.Stream;
 @Component
 public class EvidenceRunner implements CommandLineRunner {
 
-    public static final String[] QUESTIONS = {
-            "How do I build the project from source?",
-            "How do I run the full test suite?",
-            "What is the branching and pull request process for contributing?",
-            "How do I write a custom extension in JUnit Jupiter?",
-            "Which extension points (callback interfaces) can a custom extension implement?",
-            "How do I register a custom extension so that JUnit uses it?"
-    };
     private static final Pattern CITE = Pattern.compile("[\\w./-]+\\.(?:md|adoc)");
     private static final String SEP = "======================================================================";
     private static final String MISSING_KEY = """
@@ -47,6 +41,7 @@ public class EvidenceRunner implements CommandLineRunner {
 
     private final HybridRetriever retriever;
     private final RetrievalPipeline pipeline;
+    private final QuestionSet questionSet;
     private final int maxTokens;
     private final int singleQuestion;
     private final int retrieveOnlyQuestion;
@@ -57,7 +52,7 @@ public class EvidenceRunner implements CommandLineRunner {
     private final Path outputDir;
     private final PricingProperties pricing;
 
-    EvidenceRunner(HybridRetriever retriever, RetrievalPipeline pipeline,
+    EvidenceRunner(HybridRetriever retriever, RetrievalPipeline pipeline, QuestionSet questionSet,
                    CorpusProperties corpusProps, EvaluationProperties evaluationProps, PricingProperties pricing,
                    @Value("${spring.ai.anthropic.chat.options.max-tokens}") int maxTokens,
                    @Value("${evidence.only:0}") int singleQuestion,
@@ -67,6 +62,7 @@ public class EvidenceRunner implements CommandLineRunner {
                    @Value("${spring.ai.anthropic.api-key:}") String apiKey) {
         this.retriever = retriever;
         this.pipeline = pipeline;
+        this.questionSet = questionSet;
         this.maxTokens = maxTokens;
         this.singleQuestion = singleQuestion;
         this.retrieveOnlyQuestion = retrieveOnlyQuestion;
@@ -80,7 +76,8 @@ public class EvidenceRunner implements CommandLineRunner {
 
     @Override
     public void run(String... args) throws IOException {
-        if (needsChatModel() && apiKey.isBlank()) {
+        List<EvaluationQuestion> questions = questionSet.all();
+        if (needsChatModel(questions.size()) && apiKey.isBlank()) {
             throw new IllegalStateException(MISSING_KEY);
         }
         List<Document> docs = Chunker.load(corpus);
@@ -91,7 +88,7 @@ public class EvidenceRunner implements CommandLineRunner {
         System.out.println("Chunks indexed from README.md: " + readmeChunks + "\n");
 
         if (compareRetrieval) {
-            String report = RetrievalComparison.report(retriever, QUESTIONS);
+            String report = RetrievalComparison.report(retriever, questions);
             System.out.println(report);
             Files.createDirectories(outputDir);
             Files.writeString(outputDir.resolve("retrieval-comparison.md"), report);
@@ -101,13 +98,13 @@ public class EvidenceRunner implements CommandLineRunner {
             dumpEmbedded(docs, dumpSourceFile);
             return;
         }
-        if (retrieveOnlyQuestion >= 1 && retrieveOnlyQuestion <= QUESTIONS.length) {
-            retrieveProbe(QUESTIONS[retrieveOnlyQuestion - 1], retrieveOnlyQuestion);
+        if (retrieveOnlyQuestion >= 1 && retrieveOnlyQuestion <= questions.size()) {
+            retrieveProbe(questions.get(retrieveOnlyQuestion - 1).question(), retrieveOnlyQuestion);
             return;
         }
 
-        boolean single = singleQuestion >= 1 && singleQuestion <= QUESTIONS.length;
-        int from = single ? singleQuestion - 1 : 0, to = single ? singleQuestion : QUESTIONS.length;
+        boolean single = singleQuestion >= 1 && singleQuestion <= questions.size();
+        int from = single ? singleQuestion - 1 : 0, to = single ? singleQuestion : questions.size();
         if (single) System.out.println(">>> SINGLE-QUESTION PROBE: running only Q" + singleQuestion + " (evidence/ and README not written)\n");
 
         StringBuilder answersMd = new StringBuilder("# Evidence — Answers\n\n");
@@ -116,7 +113,8 @@ public class EvidenceRunner implements CommandLineRunner {
         long totalIn = 0, totalOut = 0;
 
         for (int i = from; i < to; i++) {
-            RetrievalPipeline.Answer a = pipeline.ask(QUESTIONS[i], single);
+            String question = questions.get(i).question();
+            RetrievalPipeline.Answer a = pipeline.ask(question, single);
             long in = ((Number) a.usage().getPromptTokens()).longValue();
             long out = ((Number) a.usage().getCompletionTokens()).longValue();
             totalIn += in;
@@ -128,11 +126,11 @@ public class EvidenceRunner implements CommandLineRunner {
                     : unresolved.isEmpty() ? "yes" : "NO — unresolved: " + String.join(", ", unresolved);
             List<String> chunkFiles = a.chunks().stream().map(d -> (String) d.getMetadata().get("source")).distinct().toList();
 
-            String block = block(i + 1, QUESTIONS[i], a, cited, citeStatus, in, out);
+            String block = block(i + 1, question, a, cited, citeStatus, in, out);
             System.out.println(block);
             answersMd.append(block).append('\n');
 
-            rows.add(new String[]{QUESTIONS[i], citeStatus});
+            rows.add(new String[]{question, citeStatus});
             if (cited.isEmpty())
                 flags.add("Q" + (i + 1) + ": no citations found in the answer (citation check fails).");
             if (out == maxTokens)
@@ -157,8 +155,8 @@ public class EvidenceRunner implements CommandLineRunner {
         updateReadme(summary);
     }
 
-    private boolean needsChatModel() {
-        boolean retrieveOnlyMode = retrieveOnlyQuestion >= 1 && retrieveOnlyQuestion <= QUESTIONS.length;
+    private boolean needsChatModel(int questionCount) {
+        boolean retrieveOnlyMode = retrieveOnlyQuestion >= 1 && retrieveOnlyQuestion <= questionCount;
         return !compareRetrieval && dumpSourceFile.isBlank() && !retrieveOnlyMode;
     }
 

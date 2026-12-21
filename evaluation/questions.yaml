@@ -1,0 +1,31 @@
+questions:
+  - id: Q1
+    question: How do I build the project from source?
+    answer-evidence:
+      - ./gradlew build
+
+  - id: Q2
+    question: How do I run the full test suite?
+    answer-evidence:
+      - ./gradlew build
+
+  - id: Q3
+    question: What is the branching and pull request process for contributing?
+    answer-evidence:
+      - open a pull request
+
+  - id: Q4
+    question: How do I write a custom extension in JUnit Jupiter?
+    answer-evidence:
+      - marker interface
+      - "@ExtendWith"
+
+  - id: Q5
+    question: Which extension points (callback interfaces) can a custom extension implement?
+    answer-evidence:
+      - BeforeAllCallback
+
+  - id: Q6
+    question: How do I register a custom extension so that JUnit uses it?
+    answer-evidence:
+      - "@ExtendWith"
