@@ -29,7 +29,10 @@ final class Chunker {
     private static final int OVERLAP = 300;
     private static final Pattern HEADING = Pattern.compile("^(#{1,6}|={1,6})\\s+(\\S.*?)\\s*$");
 
-    private static final Set<String> LICENCE_FILES = Set.of("LICENSE.md", "NOTICE.md");
+    private static final String MARKDOWN = ".md";
+    private static final String ASCIIDOC = ".adoc";
+    private static final List<String> DOC_EXTENSIONS = List.of(MARKDOWN, ASCIIDOC);
+    private static final Set<String> LICENCE_FILES = Set.of("LICENSE" + MARKDOWN, "NOTICE" + MARKDOWN);
 
     private Chunker() {}
 
@@ -37,7 +40,7 @@ final class Chunker {
         List<Document> out = new ArrayList<>();
         try (Stream<Path> files = Files.walk(corpus)) {
             List<Path> sorted = files.filter(Files::isRegularFile)
-                    .filter(f -> f.toString().endsWith(".md") || f.toString().endsWith(".adoc"))
+                    .filter(Chunker::isDocFile)
                     .filter(f -> !isLicenceFile(corpus, f)).sorted().toList();
             for (Path p : sorted) {
                 chunkFile(Files.readString(p), corpus.relativize(p).toString().replace('\\', '/'), out);
@@ -46,12 +49,22 @@ final class Chunker {
         return out;
     }
 
+    private static boolean isDocFile(Path file) {
+        return DOC_EXTENSIONS.stream().anyMatch(file.toString()::endsWith);
+    }
+
+    private static String withoutExtension(String fileName) {
+        return DOC_EXTENSIONS.stream().filter(fileName::endsWith).findFirst()
+                .map(ext -> fileName.substring(0, fileName.length() - ext.length()))
+                .orElse(fileName);
+    }
+
     private static boolean isLicenceFile(Path corpus, Path file) {
         return file.getParent().equals(corpus) && LICENCE_FILES.contains(file.getFileName().toString());
     }
 
     private static void chunkFile(String text, String source, List<Document> out) {
-        String fileTitle = source.substring(source.lastIndexOf('/') + 1).replaceFirst("\\.(md|adoc)$", "");
+        String fileTitle = withoutExtension(source.substring(source.lastIndexOf('/') + 1));
         String docTitle = null;                         // first level-1 heading; else the file name
         StringBuilder body = new StringBuilder();
         List<Integer> markerAt = new ArrayList<>();     // body offset where a heading path takes effect
