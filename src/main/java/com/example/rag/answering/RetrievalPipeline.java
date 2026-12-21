@@ -1,5 +1,7 @@
 package com.example.rag.answering;
 
+import com.example.rag.exception.EmptyAnswerException;
+import com.example.rag.exception.NoContextRetrievedException;
 import com.example.rag.model.Answer;
 import com.example.rag.model.ChunkMetadata;
 import com.example.rag.retrieval.HybridRetriever;
@@ -14,6 +16,7 @@ import org.springframework.ai.document.Document;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Component
 public class RetrievalPipeline {
@@ -27,6 +30,8 @@ public class RetrievalPipeline {
             - If the context does not support an answer, reply exactly with:
               I don't know based on the provided documentation.
               Do not soften or work around that refusal.""";
+
+    private static final String CHUNK_SEPARATOR = "\n\n----------\n\n";
 
     private final HybridRetriever retriever;
     private final ChatModel chat;
@@ -42,11 +47,13 @@ public class RetrievalPipeline {
 
     public Answer ask(String question) {
         List<Document> chunks = retrieve(question);
+        if (chunks.isEmpty()) {
+            throw new NoContextRetrievedException(question);
+        }
         String context = chunks.stream()
                 .map(d -> "[source: " + d.getMetadata().get(ChunkMetadata.SOURCE) + " :: " + d.getMetadata().get(ChunkMetadata.HEADING) + "]\n"
                         + d.getText())
-                .reduce((a, b) -> a + "\n\n----------\n\n" + b)
-                .orElse("(no context retrieved)");
+                .collect(Collectors.joining(CHUNK_SEPARATOR));
 
         ChatResponse response = chat.call(new Prompt(List.of(
                 new SystemMessage(SYSTEM),
@@ -55,8 +62,7 @@ public class RetrievalPipeline {
         String raw = joinNonBlankTextBlocks(gens);
 
         if (raw.isBlank()) {
-            throw new IllegalStateException("Empty answer from the model — refusing to write evidence.\n"
-                    + describeBlocks(gens));
+            throw new EmptyAnswerException(describeBlocks(gens));
         }
         Usage usage = response.getMetadata().getUsage();
         return new Answer(raw.strip(), chunks, usage.getPromptTokens().longValue(), usage.getCompletionTokens().longValue(),
