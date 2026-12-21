@@ -16,7 +16,6 @@ public class EvidenceApplication {
         SpringApplication.run(EvidenceApplication.class, args);
     }
 
-    /** In-memory vector store backed by the local ONNX embedding model. */
     @Bean
     VectorStore vectorStore(EmbeddingModel embeddingModel) {
         return SimpleVectorStore.builder(embeddingModel).build();

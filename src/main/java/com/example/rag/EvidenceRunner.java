@@ -18,7 +18,6 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/** Indexes the corpus, asks the six evidence questions, and writes console + evidence/ + README output. */
 @Component
 class EvidenceRunner implements CommandLineRunner {
 
@@ -30,11 +29,10 @@ class EvidenceRunner implements CommandLineRunner {
             "Which extension points (callback interfaces) can a custom extension implement?",
             "How do I register a custom extension so that JUnit uses it?"
     };
-    private static final double IN_RATE = 0.10 / 1_000_000.0;   // $ per input token  (Haiku 5.5)
-    private static final double OUT_RATE = 0.50 / 1_000_000.0;  // $ per output token (Haiku 5.5)
+    private static final double HAIKU_USD_PER_INPUT_TOKEN = 0.10 / 1_000_000.0;
+    private static final double HAIKU_USD_PER_OUTPUT_TOKEN = 0.50 / 1_000_000.0;
     private static final Pattern CITE = Pattern.compile("[\\w./-]+\\.(?:md|adoc)");
     private static final String SEP = "======================================================================";
-    private static final String BUILD = "2026-10-23f";  // bump when code changes, so a stale run is obvious
     private static final String MISSING_KEY = """
             ANTHROPIC_API_KEY is not set.
             This mode needs an Anthropic API key for the chat model (embeddings are local and free).
@@ -45,26 +43,26 @@ class EvidenceRunner implements CommandLineRunner {
     private final HybridRetriever retriever;
     private final RetrievalPipeline pipeline;
     private final int maxTokens;
-    private final int only;           // 1..6 runs a single question probe (no files written); 0 runs all six
-    private final int retrieveOnly;   // 1..6 prints the retrieved chunks and exits (no chat, no key)
-    private final String dumpSource;  // non-empty: print the exact embedded text of every chunk from that source
+    private final int singleQuestion;
+    private final int retrieveOnlyQuestion;
+    private final String dumpSourceFile;
     private final boolean compareRetrieval;
     private final String apiKey;
     private final Path corpus = Path.of("corpus");
 
     EvidenceRunner(HybridRetriever retriever, RetrievalPipeline pipeline,
                    @Value("${spring.ai.anthropic.chat.options.max-tokens}") int maxTokens,
-                   @Value("${evidence.only:0}") int only,
-                   @Value("${evidence.retrieve-only:0}") int retrieveOnly,
-                   @Value("${evidence.dump-source:}") String dumpSource,
+                   @Value("${evidence.only:0}") int singleQuestion,
+                   @Value("${evidence.retrieve-only:0}") int retrieveOnlyQuestion,
+                   @Value("${evidence.dump-source:}") String dumpSourceFile,
                    @Value("${evidence.compare-retrieval:false}") boolean compareRetrieval,
                    @Value("${spring.ai.anthropic.api-key:}") String apiKey) {
         this.retriever = retriever;
         this.pipeline = pipeline;
         this.maxTokens = maxTokens;
-        this.only = only;
-        this.retrieveOnly = retrieveOnly;
-        this.dumpSource = dumpSource;
+        this.singleQuestion = singleQuestion;
+        this.retrieveOnlyQuestion = retrieveOnlyQuestion;
+        this.dumpSourceFile = dumpSourceFile;
         this.compareRetrieval = compareRetrieval;
         this.apiKey = apiKey;
     }
@@ -74,8 +72,6 @@ class EvidenceRunner implements CommandLineRunner {
         if (needsChatModel() && apiKey.isBlank()) {
             throw new IllegalStateException(MISSING_KEY);
         }
-        System.out.println("EvidenceRunner build " + BUILD
-                + " — join-blocks text extraction, throw-on-empty, citation fails on zero.\n");
         List<Document> docs = Chunker.load(corpus);
         retriever.index(docs);
         Set<String> realFiles = corpusFiles();
@@ -90,18 +86,18 @@ class EvidenceRunner implements CommandLineRunner {
             Files.writeString(Path.of("evidence/retrieval-comparison.md"), report);
             return;
         }
-        if (!dumpSource.isBlank()) {
-            dumpEmbedded(docs, dumpSource);
+        if (!dumpSourceFile.isBlank()) {
+            dumpEmbedded(docs, dumpSourceFile);
             return;
         }
-        if (retrieveOnly >= 1 && retrieveOnly <= QUESTIONS.length) {
-            retrieveProbe(QUESTIONS[retrieveOnly - 1], retrieveOnly);
+        if (retrieveOnlyQuestion >= 1 && retrieveOnlyQuestion <= QUESTIONS.length) {
+            retrieveProbe(QUESTIONS[retrieveOnlyQuestion - 1], retrieveOnlyQuestion);
             return;
         }
 
-        boolean single = only >= 1 && only <= QUESTIONS.length;
-        int from = single ? only - 1 : 0, to = single ? only : QUESTIONS.length;
-        if (single) System.out.println(">>> SINGLE-QUESTION PROBE: running only Q" + only + " (evidence/ and README not written)\n");
+        boolean single = singleQuestion >= 1 && singleQuestion <= QUESTIONS.length;
+        int from = single ? singleQuestion - 1 : 0, to = single ? singleQuestion : QUESTIONS.length;
+        if (single) System.out.println(">>> SINGLE-QUESTION PROBE: running singleQuestion Q" + singleQuestion + " (evidence/ and README not written)\n");
 
         StringBuilder answersMd = new StringBuilder("# Evidence — Answers\n\n");
         List<String[]> rows = new ArrayList<>();
@@ -109,7 +105,7 @@ class EvidenceRunner implements CommandLineRunner {
         long totalIn = 0, totalOut = 0;
 
         for (int i = from; i < to; i++) {
-            RetrievalPipeline.Answer a = pipeline.ask(QUESTIONS[i], single);  // raw dump printed in probe mode
+            RetrievalPipeline.Answer a = pipeline.ask(QUESTIONS[i], single);
             long in = ((Number) a.usage().getPromptTokens()).longValue();
             long out = ((Number) a.usage().getCompletionTokens()).longValue();
             totalIn += in;
@@ -134,7 +130,7 @@ class EvidenceRunner implements CommandLineRunner {
                 flags.add("Q" + (i + 1) + ": all retrieved chunks came from a single file (" + chunkFiles.get(0) + ").");
         }
 
-        double cost = totalIn * IN_RATE + totalOut * OUT_RATE;
+        double cost = totalIn * HAIKU_USD_PER_INPUT_TOKEN + totalOut * HAIKU_USD_PER_OUTPUT_TOKEN;
         String summary = String.format(Locale.US,
                 "Total prompt (input) tokens:      %d%nTotal completion (output) tokens: %d%nRun cost @ Claude Haiku 5.5 ($0.10/M in, $0.50/M out): $%.4f%n",
                 totalIn, totalOut, cost);
@@ -151,11 +147,10 @@ class EvidenceRunner implements CommandLineRunner {
     }
 
     private boolean needsChatModel() {
-        boolean retrieveOnlyMode = retrieveOnly >= 1 && retrieveOnly <= QUESTIONS.length;
-        return !compareRetrieval && dumpSource.isBlank() && !retrieveOnlyMode;
+        boolean retrieveOnlyMode = retrieveOnlyQuestion >= 1 && retrieveOnlyQuestion <= QUESTIONS.length;
+        return !compareRetrieval && dumpSourceFile.isBlank() && !retrieveOnlyMode;
     }
 
-    /** Local-only diagnostic: print the EXACT string sent to the embedding model for each chunk of a source. */
     private static void dumpEmbedded(List<Document> docs, String source) {
         System.out.println(">>> DUMP embedded text for source=" + source + " (exact bytes sent to the embedder)\n");
         int k = 0;
@@ -171,10 +166,9 @@ class EvidenceRunner implements CommandLineRunner {
         if (k == 0) System.out.println("(no chunks indexed from that source)");
     }
 
-    /** Local-only diagnostic: show which chunks a question retrieves, with source + heading path. */
     private void retrieveProbe(String q, int n) {
         System.out.println(">>> RETRIEVE-ONLY PROBE for Q" + n + ": " + q);
-        System.out.println("(retrieval only — no chat call, no API key)\n");
+        System.out.println("(retrieval singleQuestion — no chat call, no API key)\n");
         List<Document> top = pipeline.retrieve(q);
         for (int k = 0; k < top.size(); k++) {
             Document d = top.get(k);

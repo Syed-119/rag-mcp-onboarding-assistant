@@ -12,7 +12,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/** Retrieve chunks with the HybridRetriever, then answer strictly from them. */
 @Component
 class RetrievalPipeline {
 
@@ -46,31 +45,32 @@ class RetrievalPipeline {
                 .reduce((a, b) -> a + "\n\n----------\n\n" + b)
                 .orElse("(no context retrieved)");
 
-        // The ONLY step between the model call and the answer: call -> ChatResponse -> read each
-        // content block's getText() -> join the non-blank ones. No converter, no .entity(), no JSON.
         ChatResponse response = chat.call(new Prompt(List.of(
                 new SystemMessage(SYSTEM),
                 new UserMessage("Context:\n\n" + context + "\n\nQuestion: " + question))));
         List<Generation> gens = response.getResults();
-        String raw = gens.stream().map(g -> g.getOutput().getText())
-                .filter(t -> t != null && !t.isBlank()).reduce((a, b) -> a + "\n" + b).orElse("");
+        String raw = joinNonBlankTextBlocks(gens);
 
         if (dumpRaw) {
             System.out.println(">>>RAW START<<<");
             System.out.println(raw);
             System.out.println(">>>RAW END<<<");
             System.out.println("raw length = " + raw.length());
-            System.out.println(perBlock(gens));
+            System.out.println(describeBlocks(gens));
         }
         if (raw.isBlank()) {
             throw new IllegalStateException("Empty answer from the model — refusing to write evidence.\n"
-                    + perBlock(gens));
+                    + describeBlocks(gens));
         }
-        return new Answer(raw.strip(), chunks, response.getMetadata().getUsage(), perBlock(gens));
+        return new Answer(raw.strip(), chunks, response.getMetadata().getUsage(), describeBlocks(gens));
     }
 
-    /** Each content block exactly as returned, before trimming/regex/citation parsing. */
-    private static String perBlock(List<Generation> gens) {
+    private static String joinNonBlankTextBlocks(List<Generation> gens) {
+        return gens.stream().map(g -> g.getOutput().getText())
+                .filter(t -> t != null && !t.isBlank()).reduce((a, b) -> a + "\n" + b).orElse("");
+    }
+
+    private static String describeBlocks(List<Generation> gens) {
         return "PER-BLOCK (" + gens.size() + " block(s)):\n" + gens.stream().map(g -> {
             String t = g.getOutput().getText();
             return "  [finishReason=" + g.getMetadata().getFinishReason()

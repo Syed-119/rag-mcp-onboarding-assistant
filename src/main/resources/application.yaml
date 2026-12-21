@@ -9,7 +9,6 @@ spring:
         options:
           model: claude-haiku-5-5
           max-tokens: 2048
-          # temperature is not set because claude-haiku-5-5 rejects sampling parameters with a 400
 
 logging:
   level:
