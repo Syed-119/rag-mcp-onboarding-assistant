@@ -8,13 +8,10 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.document.Document;
-import org.springframework.ai.vectorstore.SearchRequest;
-import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/** Retrieve the top-5 chunks by cosine similarity, then answer strictly from them. */
 @Component
 class RetrievalPipeline {
 
@@ -28,16 +25,16 @@ class RetrievalPipeline {
               I don't know based on the provided documentation.
               Do not soften or work around that refusal.""";
 
-    private final VectorStore store;
+    private final HybridRetriever retriever;
     private final ChatModel chat;
 
-    RetrievalPipeline(VectorStore store, ChatModel chat) {
-        this.store = store;
+    RetrievalPipeline(HybridRetriever retriever, ChatModel chat) {
+        this.retriever = retriever;
         this.chat = chat;
     }
 
     List<Document> retrieve(String question) {
-        return store.similaritySearch(SearchRequest.builder().query(question).topK(5).build());
+        return retriever.retrieve(question);
     }
 
     Answer ask(String question, boolean dumpRaw) {
@@ -48,31 +45,32 @@ class RetrievalPipeline {
                 .reduce((a, b) -> a + "\n\n----------\n\n" + b)
                 .orElse("(no context retrieved)");
 
-        // The ONLY step between the model call and the answer: call -> ChatResponse -> read each
-        // content block's getText() -> join the non-blank ones. No converter, no .entity(), no JSON.
         ChatResponse response = chat.call(new Prompt(List.of(
                 new SystemMessage(SYSTEM),
                 new UserMessage("Context:\n\n" + context + "\n\nQuestion: " + question))));
         List<Generation> gens = response.getResults();
-        String raw = gens.stream().map(g -> g.getOutput().getText())
-                .filter(t -> t != null && !t.isBlank()).reduce((a, b) -> a + "\n" + b).orElse("");
+        String raw = joinNonBlankTextBlocks(gens);
 
         if (dumpRaw) {
             System.out.println(">>>RAW START<<<");
             System.out.println(raw);
             System.out.println(">>>RAW END<<<");
             System.out.println("raw length = " + raw.length());
-            System.out.println(perBlock(gens));
+            System.out.println(describeBlocks(gens));
         }
         if (raw.isBlank()) {
             throw new IllegalStateException("Empty answer from the model — refusing to write evidence.\n"
-                    + perBlock(gens));
+                    + describeBlocks(gens));
         }
-        return new Answer(raw.strip(), chunks, response.getMetadata().getUsage(), perBlock(gens));
+        return new Answer(raw.strip(), chunks, response.getMetadata().getUsage(), describeBlocks(gens));
     }
 
-    /** Each content block exactly as returned, before trimming/regex/citation parsing. */
-    private static String perBlock(List<Generation> gens) {
+    private static String joinNonBlankTextBlocks(List<Generation> gens) {
+        return gens.stream().map(g -> g.getOutput().getText())
+                .filter(t -> t != null && !t.isBlank()).reduce((a, b) -> a + "\n" + b).orElse("");
+    }
+
+    private static String describeBlocks(List<Generation> gens) {
         return "PER-BLOCK (" + gens.size() + " block(s)):\n" + gens.stream().map(g -> {
             String t = g.getOutput().getText();
             return "  [finishReason=" + g.getMetadata().getFinishReason()

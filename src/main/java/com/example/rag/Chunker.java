@@ -11,22 +11,21 @@ import java.util.Deque;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-/**
- * Loads a corpus of .md / .adoc files and splits each into ~800-token (~3200-char) overlapping
- * chunks. Markdown ("#") and AsciiDoc ("=") headings are detected. For every chunk the embedded
- * text STARTS WITH the document title and the full heading path(s) the chunk's window spans, then
- * the chunk body — so heading-shaped questions match the section even when a sliding window carries
- * text from several sections. The same heading context is kept in metadata for citations.
- */
 final class Chunker {
 
-    private static final int SIZE = 3200;      // ~800 tokens
-    private static final int OVERLAP = 300;
+    private static final int CHUNK_CHARS = 3200;
+    private static final int OVERLAP_CHARS = 300;
     private static final Pattern HEADING = Pattern.compile("^(#{1,6}|={1,6})\\s+(\\S.*?)\\s*$");
+
+    private static final String MARKDOWN = ".md";
+    private static final String ASCIIDOC = ".adoc";
+    private static final List<String> DOC_EXTENSIONS = List.of(MARKDOWN, ASCIIDOC);
+    private static final Set<String> LICENCE_FILES = Set.of("LICENSE" + MARKDOWN, "NOTICE" + MARKDOWN);
 
     private Chunker() {}
 
@@ -34,7 +33,8 @@ final class Chunker {
         List<Document> out = new ArrayList<>();
         try (Stream<Path> files = Files.walk(corpus)) {
             List<Path> sorted = files.filter(Files::isRegularFile)
-                    .filter(f -> f.toString().endsWith(".md") || f.toString().endsWith(".adoc")).sorted().toList();
+                    .filter(Chunker::isDocFile)
+                    .filter(f -> !isLicenceFile(corpus, f)).sorted().toList();
             for (Path p : sorted) {
                 chunkFile(Files.readString(p), corpus.relativize(p).toString().replace('\\', '/'), out);
             }
@@ -42,14 +42,28 @@ final class Chunker {
         return out;
     }
 
+    private static boolean isDocFile(Path file) {
+        return DOC_EXTENSIONS.stream().anyMatch(file.toString()::endsWith);
+    }
+
+    private static String withoutExtension(String fileName) {
+        return DOC_EXTENSIONS.stream().filter(fileName::endsWith).findFirst()
+                .map(ext -> fileName.substring(0, fileName.length() - ext.length()))
+                .orElse(fileName);
+    }
+
+    private static boolean isLicenceFile(Path corpus, Path file) {
+        return file.getParent().equals(corpus) && LICENCE_FILES.contains(file.getFileName().toString());
+    }
+
     private static void chunkFile(String text, String source, List<Document> out) {
-        String fileTitle = source.substring(source.lastIndexOf('/') + 1).replaceFirst("\\.(md|adoc)$", "");
-        String docTitle = null;                         // first level-1 heading; else the file name
+        String fileTitle = withoutExtension(source.substring(source.lastIndexOf('/') + 1));
+        String docTitle = null;
         StringBuilder body = new StringBuilder();
-        List<Integer> markerAt = new ArrayList<>();     // body offset where a heading path takes effect
-        List<String> markerPath = new ArrayList<>();    // heading path effective from that offset
-        markerAt.add(0);
-        markerPath.add("");
+        List<Integer> headingOffsets = new ArrayList<>();
+        List<String> headingPaths = new ArrayList<>();
+        headingOffsets.add(0);
+        headingPaths.add("");
         Deque<Integer> levels = new ArrayDeque<>();
         Deque<String> names = new ArrayDeque<>();
 
@@ -65,44 +79,49 @@ final class Chunker {
                 }
                 levels.addLast(level);
                 names.addLast(name);
-                markerAt.add(body.length());
-                markerPath.add(String.join(" > ", names));
+                headingOffsets.add(body.length());
+                headingPaths.add(String.join(" > ", names));
             }
             body.append(line).append('\n');
         }
         if (docTitle == null) docTitle = fileTitle;
-        windowize(body.toString(), source, docTitle, markerAt, markerPath, out);
+        windowize(body.toString(), source, docTitle, headingOffsets, headingPaths, out);
     }
 
     private static void windowize(String body, String source, String docTitle,
-                                  List<Integer> markerAt, List<String> markerPath, List<Document> out) {
+                                  List<Integer> headingOffsets, List<String> headingPaths, List<Document> out) {
         if (body.isBlank()) return;
-        for (int start = 0; start < body.length(); start += (SIZE - OVERLAP)) {
-            int end = Math.min(start + SIZE, body.length());
+        for (int start = 0; start < body.length(); start += (CHUNK_CHARS - OVERLAP_CHARS)) {
+            int end = Math.min(start + CHUNK_CHARS, body.length());
             String piece = body.substring(start, end);
             if (piece.isBlank()) { if (end == body.length()) break; else continue; }
 
-            // Every heading path this window covers: the one active at its start, plus any that begin inside it.
-            LinkedHashSet<String> headings = new LinkedHashSet<>();
-            String active = pathAt(start, markerAt, markerPath);
-            if (!active.isEmpty()) headings.add(active);
-            for (int i = 0; i < markerAt.size(); i++) {
-                if (markerAt.get(i) >= start && markerAt.get(i) < end && !markerPath.get(i).isEmpty()) {
-                    headings.add(markerPath.get(i));
-                }
-            }
+            Set<String> headings = headingsCovered(start, end, headingOffsets, headingPaths);
             String headingContext = headings.isEmpty() ? docTitle : docTitle + " > " + String.join(" | ", headings);
-            String embedded = headingContext + "\n\n" + piece.strip();   // title + heading path(s) THEN body
-            out.add(Document.builder().text(embedded)
+            String textWithHeadings = headingContext + "\n\n" + piece.strip();
+            out.add(Document.builder().text(textWithHeadings)
                     .metadata(Map.of("source", source, "heading", headingContext, "title", docTitle)).build());
             if (end == body.length()) break;
         }
     }
 
-    private static String pathAt(int offset, List<Integer> markerAt, List<String> markerPath) {
+    private static Set<String> headingsCovered(int start, int end, List<Integer> headingOffsets, List<String> headingPaths) {
+        Set<String> headings = new LinkedHashSet<>();
+        String activeAtStart = pathAt(start, headingOffsets, headingPaths);
+        if (!activeAtStart.isEmpty()) headings.add(activeAtStart);
+        for (int i = 0; i < headingOffsets.size(); i++) {
+            boolean startsInside = headingOffsets.get(i) >= start && headingOffsets.get(i) < end;
+            if (startsInside && !headingPaths.get(i).isEmpty()) {
+                headings.add(headingPaths.get(i));
+            }
+        }
+        return headings;
+    }
+
+    private static String pathAt(int offset, List<Integer> headingOffsets, List<String> headingPaths) {
         String path = "";
-        for (int i = 0; i < markerAt.size(); i++) {
-            if (markerAt.get(i) <= offset) path = markerPath.get(i);
+        for (int i = 0; i < headingOffsets.size(); i++) {
+            if (headingOffsets.get(i) <= offset) path = headingPaths.get(i);
             else break;
         }
         return path;
