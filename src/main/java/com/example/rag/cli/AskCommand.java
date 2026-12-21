@@ -4,6 +4,7 @@ import com.example.rag.answering.RetrievalPipeline;
 import com.example.rag.config.CorpusProperties;
 import com.example.rag.config.PricingProperties;
 import com.example.rag.evaluation.Citations;
+import com.example.rag.model.Answer;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -25,12 +26,10 @@ public class AskCommand {
     }
 
     public void ask(String question) throws IOException {
-        RetrievalPipeline.Answer answer = pipeline.ask(question, false);
+        Answer answer = pipeline.ask(question);
         List<String> cited = Citations.extract(answer.body());
         String status = Citations.status(cited, Citations.corpusFiles(corpus));
-        long in = ((Number) answer.usage().getPromptTokens()).longValue();
-        long out = ((Number) answer.usage().getCompletionTokens()).longValue();
-        System.out.println(format(question, answer.body(), cited, status, in, out, pricing));
+        System.out.println(format(question, answer.body(), cited, status, answer.inputTokens(), answer.outputTokens(), pricing));
     }
 
     static String format(String question, String answer, List<String> cited, String citationStatus,

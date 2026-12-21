@@ -5,6 +5,7 @@ import com.example.rag.config.CorpusProperties;
 import com.example.rag.config.EvaluationProperties;
 import com.example.rag.config.PricingProperties;
 import com.example.rag.exception.UnknownQuestionException;
+import com.example.rag.model.Answer;
 import com.example.rag.model.ChunkMetadata;
 import com.example.rag.model.EvaluationQuestion;
 import com.example.rag.retrieval.HybridRetriever;
@@ -81,9 +82,12 @@ public class EvaluationRunner {
         long totalOut = 0;
 
         for (EvaluationQuestion q : questions) {
-            RetrievalPipeline.Answer answer = pipeline.ask(q.question(), showRawResponse);
-            long in = ((Number) answer.usage().getPromptTokens()).longValue();
-            long out = ((Number) answer.usage().getCompletionTokens()).longValue();
+            Answer answer = pipeline.ask(q.question());
+            if (showRawResponse) {
+                printRawResponse(answer);
+            }
+            long in = answer.inputTokens();
+            long out = answer.outputTokens();
             totalIn += in;
             totalOut += out;
 
@@ -101,7 +105,15 @@ public class EvaluationRunner {
         return new Run(blocks, rows, flags, summary);
     }
 
-    private List<String> flags(String id, List<String> cited, long outputTokens, RetrievalPipeline.Answer answer) {
+    private static void printRawResponse(Answer answer) {
+        System.out.println(">>>RAW START<<<");
+        System.out.println(answer.body());
+        System.out.println(">>>RAW END<<<");
+        System.out.println("raw length = " + answer.body().length());
+        System.out.println(answer.responseBlocks());
+    }
+
+    private List<String> flags(String id, List<String> cited, long outputTokens, Answer answer) {
         List<String> flags = new ArrayList<>();
         List<String> chunkFiles = answer.chunks().stream()
                 .map(d -> (String) d.getMetadata().get(ChunkMetadata.SOURCE)).distinct().toList();

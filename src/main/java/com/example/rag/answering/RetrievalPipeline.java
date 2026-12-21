@@ -1,5 +1,6 @@
 package com.example.rag.answering;
 
+import com.example.rag.model.Answer;
 import com.example.rag.model.ChunkMetadata;
 import com.example.rag.retrieval.HybridRetriever;
 import org.springframework.ai.chat.messages.SystemMessage;
@@ -39,7 +40,7 @@ public class RetrievalPipeline {
         return retriever.retrieve(question);
     }
 
-    public Answer ask(String question, boolean dumpRaw) {
+    public Answer ask(String question) {
         List<Document> chunks = retrieve(question);
         String context = chunks.stream()
                 .map(d -> "[source: " + d.getMetadata().get(ChunkMetadata.SOURCE) + " :: " + d.getMetadata().get(ChunkMetadata.HEADING) + "]\n"
@@ -53,18 +54,13 @@ public class RetrievalPipeline {
         List<Generation> gens = response.getResults();
         String raw = joinNonBlankTextBlocks(gens);
 
-        if (dumpRaw) {
-            System.out.println(">>>RAW START<<<");
-            System.out.println(raw);
-            System.out.println(">>>RAW END<<<");
-            System.out.println("raw length = " + raw.length());
-            System.out.println(describeBlocks(gens));
-        }
         if (raw.isBlank()) {
             throw new IllegalStateException("Empty answer from the model — refusing to write evidence.\n"
                     + describeBlocks(gens));
         }
-        return new Answer(raw.strip(), chunks, response.getMetadata().getUsage(), describeBlocks(gens));
+        Usage usage = response.getMetadata().getUsage();
+        return new Answer(raw.strip(), chunks, usage.getPromptTokens().longValue(), usage.getCompletionTokens().longValue(),
+                describeBlocks(gens));
     }
 
     private static String joinNonBlankTextBlocks(List<Generation> gens) {
@@ -79,6 +75,4 @@ public class RetrievalPipeline {
                     + " textLen=" + (t == null ? -1 : t.length()) + "] text=<<<" + t + ">>>";
         }).reduce((a, b) -> a + "\n" + b).orElse("  (no generation blocks)");
     }
-
-    public record Answer(String body, List<Document> chunks, Usage usage, String rawBlocks) {}
 }
