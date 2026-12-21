@@ -4,7 +4,7 @@
 
 A deliberately minimal Retrieval-Augmented-Generation prototype whose only purpose is to
 produce screenshot evidence. One Maven module, no web UI, no database,
-no Docker. It indexes a slice of the public JUnit 5 documentation, answers six fixed questions
+no Docker. It indexes a slice of the public JUnit 5 documentation, answers questions
 strictly from the retrieved context, cites its sources, and declines when the context does not
 support an answer.
 
@@ -64,18 +64,32 @@ and an answer with **no citations at all**, both count as a citation-check failu
 
 ## Run it
 
-Embeddings are local and free; only the chat calls need a key. The app fails fast if the key is missing.
+Embeddings run locally for free. Only the modes that call Claude need a key, and they stop with a clear message if it is missing.
 
 ```bash
 export ANTHROPIC_API_KEY=sk-ant-...
-cd junit5-rag-evidence
+mvn package -DskipTests
 
-# Single-question probe (one API call, prints the raw response blocks, writes no files):
-mvn spring-boot:run -Dspring-boot.run.arguments=--evidence.only=1
+# Ask any question
+java -jar target/junit5-rag-evidence-0.1.0.jar --ask="How do I register a custom extension?"
 
-# Full run (all six questions, writes evidence/ and this README's totals):
-mvn spring-boot:run
+# Full evaluation over evaluation/questions.yaml (writes evidence/ and this README's totals)
+java -jar target/junit5-rag-evidence-0.1.0.jar
+
+# One question from the set, printing the raw response blocks and writing no files
+java -jar target/junit5-rag-evidence-0.1.0.jar --question=Q1
 ```
+
+| Option | Needs a key | What it does |
+| --- | --- | --- |
+| `--ask="..."` | yes | Answers any question with citations, token counts and cost |
+| (none) | yes | Runs every question in the question set and writes the evidence files |
+| `--question=Q2` | yes | Runs one question from the set and writes nothing |
+| `--retrieve-only=Q2` | no | Prints the chunks retrieved for one question |
+| `--dump-source=README.md` | no | Prints the exact embedded text of every chunk from one file |
+| `--compare-retrieval` | no | Compares vector and hybrid retrieval on the question set |
+
+`mvn spring-boot:run -Dspring-boot.run.arguments=--compare-retrieval` works too, for options without spaces.
 
 For each question the console prints the question, the full answer, the cited files, the number of
 chunks used, the prompt/completion token counts, and the citation check. The full run also writes:
@@ -84,12 +98,34 @@ chunks used, the prompt/completion token counts, and the citation check. The ful
 - `evidence/results.md` — a results table (with a column to mark answer correctness by hand) plus
   automatic flags (no citations found, completion tokens hit `max-tokens`, all retrieved chunks from one file)
 
+## Questions and settings
+
+The question set lives in `evaluation/questions.yaml`. Each question has an id, the question text and the answer evidence, which is text that a retrieved chunk must contain to count as finding the answer.
+
+```yaml
+questions:
+  - id: Q6
+    question: How do I register a custom extension so that JUnit uses it?
+    answer-evidence:
+      - "@ExtendWith"
+```
+
+Everything else is set in `src/main/resources/application.yaml`:
+
+| Setting | Purpose |
+| --- | --- |
+| `corpus.path` | Folder of documentation to index |
+| `evaluation.questions` | Question set file |
+| `evaluation.output-dir` | Where the evidence files are written |
+| `pricing.input-usd-per-million-tokens`, `pricing.output-usd-per-million-tokens` | Model prices used for the cost figures |
+| `retrieval.mode`, `retrieval.top-k`, `retrieval.candidates`, `retrieval.rrf-k` | Retrieval settings |
+
 ## Retrieval comparison
 
 `HYBRID` mode adds a BM25 keyword index and merges it with the vector results using reciprocal rank fusion. To compare it with plain vector search on the six pilot questions, with no API key needed:
 
 ```bash
-mvn spring-boot:run -Dspring-boot.run.arguments=--evidence.compare-retrieval=true
+mvn spring-boot:run -Dspring-boot.run.arguments=--compare-retrieval
 ```
 
 This writes `evidence/retrieval-comparison.md`. A question counts as a hit only if a retrieved chunk contains the answer text. Keyword search uses Lucene's `EnglishAnalyzer` (standard English stop words and stemming) with BM25 scoring. On the pilot, hybrid found the answer for 5 of 6 questions, the same as vector search, but ranked it lower on average (mean reciprocal rank 0.58 against 0.62). It helped one question and hurt two, so `VECTOR` stays the default until the full evaluation compares both.
