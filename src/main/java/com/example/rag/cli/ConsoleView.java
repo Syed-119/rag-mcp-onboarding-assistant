@@ -6,6 +6,7 @@ import com.example.rag.live.RepoDocsClient;
 import com.example.rag.model.AskResult;
 import com.example.rag.model.ChunkMetadata;
 import com.example.rag.model.EvaluationResult;
+import com.example.rag.model.EvidenceEntry;
 import com.example.rag.model.IndexStats;
 import com.example.rag.model.LiveContext;
 import com.example.rag.model.QuestionResult;
@@ -61,7 +62,7 @@ public class ConsoleView {
     }
 
     public void evaluation(EvaluationResult result) {
-        result.questions().forEach(q -> System.out.println(EvaluationReport.block(q)));
+        result.questions().forEach(q -> System.out.println(EvaluationReport.render(EvidenceEntry.of(q))));
         System.out.println(EvaluationReport.SEPARATOR + "\n" + EvaluationReport.summary(result, pricing));
     }
 
