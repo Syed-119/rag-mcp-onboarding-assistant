@@ -36,7 +36,7 @@ class ChunkerTest {
     }
 
     @Test
-    void recordsTheGitBlobVersionOfTheFileOnEveryChunk(@TempDir Path corpus) throws IOException {
+    void recordsTheFileVersionOnEveryChunk(@TempDir Path corpus) throws IOException {
         Files.writeString(corpus.resolve("README.md"), "hello\n");
 
         assertThat(Chunker.load(corpus))

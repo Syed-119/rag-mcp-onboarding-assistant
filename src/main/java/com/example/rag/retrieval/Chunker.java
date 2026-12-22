@@ -38,7 +38,7 @@ public final class Chunker {
             for (Path p : sorted) {
                 byte[] bytes = Files.readAllBytes(p);
                 String source = corpus.relativize(p).toString().replace('\\', '/');
-                out.addAll(chunk(new String(bytes, StandardCharsets.UTF_8), source, GitBlob.sha(bytes)));
+                out.addAll(chunk(new String(bytes, StandardCharsets.UTF_8), source, FileVersion.of(bytes)));
             }
         }
         return out;

@@ -34,12 +34,12 @@ class LiveContextBuilderTest {
     private static final String NEW = "9b55ecff3a43b8571f6f76d5f41dd39708891c68";
     private static final String QUESTION = "How do I build the project?";
 
-    private final RepoDocsClient client = mock(RepoDocsClient.class);
+    private final DocsMcpClient client = mock(DocsMcpClient.class);
     private final EmbeddingModel embeddings = mock(EmbeddingModel.class);
     private final HybridRetriever retriever = mock(HybridRetriever.class);
 
     private LiveContextBuilder builder(boolean enabled, int maxIssues) {
-        when(retriever.distinctiveWords(anyString(), anyInt())).thenReturn(List.of("build", "project"));
+        when(retriever.mostDistinctiveWords(anyString(), anyInt())).thenReturn(List.of("build", "project"));
         return new LiveContextBuilder(client, retriever, embeddings, new LiveProperties(enabled, "repo-docs", maxIssues));
     }
 
@@ -52,7 +52,7 @@ class LiveContextBuilderTest {
     }
 
     private void noIssues() {
-        when(client.searchIssues(anyString(), anyInt())).thenReturn(ok(List.of(), RepoDocsClient.SEARCH_ISSUES));
+        when(client.searchIssues(anyString(), anyInt())).thenReturn(ok(List.of(), DocsMcpClient.SEARCH_ISSUES));
     }
 
     @Test
@@ -68,7 +68,7 @@ class LiveContextBuilderTest {
     @Test
     void keepsChunksWhoseFileHasNotChanged() {
         List<Document> retrieved = List.of(indexed("README.md", "old"));
-        when(client.fileStatus("README.md")).thenReturn(ok(new LiveFileStatus("README.md", OLD, "2026-10-01", "u"), RepoDocsClient.FILE_STATUS));
+        when(client.fileStatus("README.md")).thenReturn(ok(new LiveFileStatus("README.md", OLD, "2026-10-01", "u"), DocsMcpClient.FILE_STATUS));
         noIssues();
 
         LiveContext context = builder(true, 3).build(QUESTION, retrieved);
@@ -81,10 +81,10 @@ class LiveContextBuilderTest {
     @Test
     void swapsAStaleChunkForTheMostRelevantLiveChunk() {
         List<Document> retrieved = List.of(indexed("CONTRIBUTING.md", "keep"), indexed("README.md", "old build text"));
-        when(client.fileStatus("CONTRIBUTING.md")).thenReturn(ok(new LiveFileStatus("CONTRIBUTING.md", OLD, "d", "u"), RepoDocsClient.FILE_STATUS));
-        when(client.fileStatus("README.md")).thenReturn(ok(new LiveFileStatus("README.md", NEW, "d", "u"), RepoDocsClient.FILE_STATUS));
+        when(client.fileStatus("CONTRIBUTING.md")).thenReturn(ok(new LiveFileStatus("CONTRIBUTING.md", OLD, "d", "u"), DocsMcpClient.FILE_STATUS));
+        when(client.fileStatus("README.md")).thenReturn(ok(new LiveFileStatus("README.md", NEW, "d", "u"), DocsMcpClient.FILE_STATUS));
         when(client.file("README.md")).thenReturn(ok(new LiveFile("README.md", NEW,
-                "# Readme\n" + "sponsors ".repeat(400) + "\n## Building from Source\nRun ./gradlew build", "u"), RepoDocsClient.FILE));
+                "# Readme\n" + "sponsors ".repeat(400) + "\n## Building from Source\nRun ./gradlew build", "u"), DocsMcpClient.FILE));
         when(embeddings.embed(QUESTION)).thenReturn(new float[]{1, 0});
         when(embeddings.embed(contains("sponsors"))).thenReturn(new float[]{0, 1});
         when(embeddings.embed(contains("gradlew"))).thenReturn(new float[]{1, 0});
@@ -103,7 +103,7 @@ class LiveContextBuilderTest {
     void keepsTheIndexedChunkAndMarksTheContextDegradedWhenTheServerFails() {
         List<Document> retrieved = List.of(indexed("README.md", "old"));
         when(client.fileStatus("README.md")).thenReturn(new ToolResult<>(Optional.empty(),
-                new ToolCall(RepoDocsClient.FILE_STATUS, "README.md", "failed: timeout", 15000)));
+                new ToolCall(DocsMcpClient.FILE_STATUS, "README.md", "failed: timeout", 15000)));
         noIssues();
 
         LiveContext context = builder(true, 3).build(QUESTION, retrieved);
@@ -115,18 +115,18 @@ class LiveContextBuilderTest {
     @Test
     void addsRecentIssues() {
         LiveIssue issue = new LiveIssue(1, "Build fails", "open", "2026-12-01", "https://github.com/o/r/issues/1", "x");
-        when(client.fileStatus("README.md")).thenReturn(ok(new LiveFileStatus("README.md", OLD, "d", "u"), RepoDocsClient.FILE_STATUS));
-        when(client.searchIssues("build OR project", 3)).thenReturn(ok(List.of(issue), RepoDocsClient.SEARCH_ISSUES));
+        when(client.fileStatus("README.md")).thenReturn(ok(new LiveFileStatus("README.md", OLD, "d", "u"), DocsMcpClient.FILE_STATUS));
+        when(client.searchIssues("build OR project", 3)).thenReturn(ok(List.of(issue), DocsMcpClient.SEARCH_ISSUES));
 
         LiveContext context = builder(true, 3).build(QUESTION, List.of(indexed("README.md", "old")));
 
         assertThat(context.issues()).containsExactly(issue);
-        assertThat(context.calls()).extracting(ToolCall::tool).containsExactly(RepoDocsClient.FILE_STATUS, RepoDocsClient.SEARCH_ISSUES);
+        assertThat(context.calls()).extracting(ToolCall::tool).containsExactly(DocsMcpClient.FILE_STATUS, DocsMcpClient.SEARCH_ISSUES);
     }
 
     @Test
     void skipsIssueSearchWhenItIsSwitchedOff() {
-        when(client.fileStatus("README.md")).thenReturn(ok(new LiveFileStatus("README.md", OLD, "d", "u"), RepoDocsClient.FILE_STATUS));
+        when(client.fileStatus("README.md")).thenReturn(ok(new LiveFileStatus("README.md", OLD, "d", "u"), DocsMcpClient.FILE_STATUS));
 
         builder(true, 0).build(QUESTION, List.of(indexed("README.md", "old")));
 

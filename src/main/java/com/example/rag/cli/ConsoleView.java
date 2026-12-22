@@ -2,7 +2,7 @@ package com.example.rag.cli;
 
 import com.example.rag.config.PricingProperties;
 import com.example.rag.evaluation.EvaluationReport;
-import com.example.rag.live.RepoDocsClient;
+import com.example.rag.live.DocsMcpClient;
 import com.example.rag.model.AskResult;
 import com.example.rag.model.ChunkMetadata;
 import com.example.rag.model.EvaluationResult;
@@ -49,7 +49,7 @@ public class ConsoleView {
             say("console.live.off");
             return;
         }
-        say("console.live.summary", live.callsTo(RepoDocsClient.FILE_STATUS), live.refreshed().size(), live.issues().size());
+        say("console.live.summary", live.callsTo(DocsMcpClient.FILE_STATUS), live.refreshed().size(), live.issues().size());
         live.refreshed().forEach(f -> say("console.live.refreshed", f.path(), shortVersion(f.indexedVersion()), shortVersion(f.liveVersion())));
         live.issues().forEach(i -> say("console.live.issue", i.number(), i.title(), i.url()));
         if (live.degraded()) {

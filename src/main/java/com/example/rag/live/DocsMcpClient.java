@@ -25,7 +25,7 @@ import java.util.regex.Pattern;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class RepoDocsClient {
+public class DocsMcpClient {
 
     public static final String FILE_STATUS = "get_file_status";
     public static final String FILE = "get_file";

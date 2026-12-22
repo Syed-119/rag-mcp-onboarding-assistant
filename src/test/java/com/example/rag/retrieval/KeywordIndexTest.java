@@ -74,7 +74,7 @@ class KeywordIndexTest {
                 doc("b", "Run tests from the console and build reports"),
                 doc("c", "Configure parameters from a properties file")));
 
-        assertThat(index.rarestWords("How do I build the project from source with gradle?", 3))
+        assertThat(index.mostDistinctiveWords("How do I build the project from source with gradle?", 3))
                 .containsExactly("how", "project", "source");
     }
 
@@ -83,6 +83,6 @@ class KeywordIndexTest {
         KeywordIndex index = new KeywordIndex();
         index.add(List.of(doc("a", "gradle build")));
 
-        assertThat(index.rarestWords("I do the build", 5)).containsExactly("build");
+        assertThat(index.mostDistinctiveWords("I do the build", 5)).containsExactly("build");
     }
 }

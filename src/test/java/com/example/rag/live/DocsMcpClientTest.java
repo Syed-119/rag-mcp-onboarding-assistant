@@ -23,12 +23,12 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-class RepoDocsClientTest {
+class DocsMcpClientTest {
 
     private static final String VERSION = "9b55ecff3a43b8571f6f76d5f41dd39708891c68";
 
     private final McpSyncClient mcp = mock(McpSyncClient.class);
-    private final RepoDocsClient client = new RepoDocsClient(List.of(mcp), new LiveProperties(true, "repo-docs", 3));
+    private final DocsMcpClient client = new DocsMcpClient(List.of(mcp), new LiveProperties(true, "repo-docs", 3));
 
     @BeforeEach
     void setUp() {
@@ -47,8 +47,8 @@ class RepoDocsClientTest {
         ToolResult<LiveFileStatus> result = client.fileStatus("README.md");
 
         assertThat(result.value()).map(LiveFileStatus::version).hasValue(VERSION);
-        assertThat(result.call().tool()).isEqualTo(RepoDocsClient.FILE_STATUS);
-        assertThat(result.call().outcome()).isEqualTo(RepoDocsClient.OK);
+        assertThat(result.call().tool()).isEqualTo(DocsMcpClient.FILE_STATUS);
+        assertThat(result.call().outcome()).isEqualTo(DocsMcpClient.OK);
     }
 
     @Test
@@ -115,7 +115,7 @@ class RepoDocsClientTest {
 
     @Test
     void reportsAMissingConnection() {
-        RepoDocsClient none = new RepoDocsClient(List.of(), new LiveProperties(true, "repo-docs", 3));
+        DocsMcpClient none = new DocsMcpClient(List.of(), new LiveProperties(true, "repo-docs", 3));
 
         assertThat(none.fileStatus("README.md").call().outcome()).isEqualTo("failed: No MCP connection named repo-docs");
         verify(mcp, never()).callTool(any(CallToolRequest.class));

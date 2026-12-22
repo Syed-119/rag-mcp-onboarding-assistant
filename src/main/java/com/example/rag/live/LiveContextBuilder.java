@@ -33,7 +33,7 @@ public class LiveContextBuilder {
     private static final int MAX_SEARCH_WORDS = 3;
     private static final String SEARCH_OR = " OR ";
 
-    private final RepoDocsClient client;
+    private final DocsMcpClient client;
     private final HybridRetriever retriever;
     private final EmbeddingModel embeddings;
     private final LiveProperties live;
@@ -72,7 +72,7 @@ public class LiveContextBuilder {
     }
 
     String issueQuery(String question) {
-        return String.join(SEARCH_OR, retriever.distinctiveWords(question, MAX_SEARCH_WORDS));
+        return String.join(SEARCH_OR, retriever.mostDistinctiveWords(question, MAX_SEARCH_WORDS));
     }
 
     private List<Document> swapStale(String question, List<Document> retrieved, Map<String, List<Document>> liveChunks) {

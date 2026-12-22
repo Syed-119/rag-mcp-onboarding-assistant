@@ -73,7 +73,7 @@ final class KeywordIndex {
         }
     }
 
-    List<String> rarestWords(String text, int limit) {
+    List<String> mostDistinctiveWords(String text, int limit) {
         if (searcher == null) {
             return List.of();
         }
@@ -83,7 +83,7 @@ final class KeywordIndex {
                 if (word.length() < MIN_WORD_LENGTH || chunksContaining.containsKey(word)) {
                     continue;
                 }
-                List<String> terms = analyze(word);
+                List<String> terms = indexedForm(word);
                 if (!terms.isEmpty()) {
                     chunksContaining.put(word, searcher.getIndexReader().docFreq(new Term(TEXT, terms.getFirst())));
                 }
@@ -98,7 +98,7 @@ final class KeywordIndex {
                 .toList();
     }
 
-    private List<String> analyze(String word) throws IOException {
+    private List<String> indexedForm(String word) throws IOException {
         try (TokenStream tokens = analyzer.tokenStream(TEXT, word)) {
             CharTermAttribute term = tokens.addAttribute(CharTermAttribute.class);
             tokens.reset();
