@@ -4,6 +4,7 @@ import com.example.rag.model.ChunkMetadata;
 import org.springframework.ai.document.Document;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -35,7 +36,9 @@ public final class Chunker {
                     .filter(Chunker::isDocFile)
                     .filter(f -> !isLicenceFile(corpus, f)).sorted().toList();
             for (Path p : sorted) {
-                chunkFile(Files.readString(p), corpus.relativize(p).toString().replace('\\', '/'), out);
+                byte[] bytes = Files.readAllBytes(p);
+                String source = corpus.relativize(p).toString().replace('\\', '/');
+                out.addAll(chunk(new String(bytes, StandardCharsets.UTF_8), source, GitBlob.sha(bytes)));
             }
         }
         return out;
@@ -55,7 +58,8 @@ public final class Chunker {
         return file.getParent().equals(corpus) && LICENCE_FILES.contains(file.getFileName().toString());
     }
 
-    private static void chunkFile(String text, String source, List<Document> out) {
+    public static List<Document> chunk(String text, String source, String version) {
+        List<Document> out = new ArrayList<>();
         String fileTitle = withoutExtension(source.substring(source.lastIndexOf('/') + 1));
         String docTitle = null;
         StringBuilder body = new StringBuilder();
@@ -84,10 +88,11 @@ public final class Chunker {
             body.append(line).append('\n');
         }
         if (docTitle == null) docTitle = fileTitle;
-        windowize(body.toString(), source, docTitle, headingOffsets, headingPaths, out);
+        windowize(body.toString(), source, version, docTitle, headingOffsets, headingPaths, out);
+        return out;
     }
 
-    private static void windowize(String body, String source, String docTitle,
+    private static void windowize(String body, String source, String version, String docTitle,
                                   List<Integer> headingOffsets, List<String> headingPaths, List<Document> out) {
         if (body.isBlank()) return;
         for (int start = 0; start < body.length(); start += (CHUNK_CHARS - OVERLAP_CHARS)) {
@@ -99,7 +104,8 @@ public final class Chunker {
             String headingContext = headings.isEmpty() ? docTitle : docTitle + " > " + String.join(" | ", headings);
             String textWithHeadings = headingContext + "\n\n" + piece.strip();
             out.add(Document.builder().text(textWithHeadings)
-                    .metadata(Map.of(ChunkMetadata.SOURCE, source, ChunkMetadata.HEADING, headingContext, ChunkMetadata.TITLE, docTitle)).build());
+                    .metadata(Map.of(ChunkMetadata.SOURCE, source, ChunkMetadata.HEADING, headingContext, ChunkMetadata.TITLE, docTitle,
+                            ChunkMetadata.VERSION, version)).build());
             if (end == body.length()) break;
         }
     }
