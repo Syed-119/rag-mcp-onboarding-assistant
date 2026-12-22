@@ -64,10 +64,17 @@ and an answer with **no citations at all**, both count as a citation-check failu
 
 ## Run it
 
-Embeddings run locally for free. Only the modes that call Claude need a key, and they stop with a clear message if it is missing.
+Embeddings run locally for free. Only the modes that call Claude need a key, and they stop with a clear message if it is missing. Put the keys in a `.env` file in the project folder, which git ignores:
+
+```
+ANTHROPIC_API_KEY=sk-ant-...
+GITHUB_DOCS_TOKEN=github_pat_...
+```
+
+Answers check each retrieved file against GitHub through the [MCP server](mcp-server/README.md), so build it first. The app starts it when needed.
 
 ```bash
-export ANTHROPIC_API_KEY=sk-ant-...
+mvn -f mcp-server/pom.xml package -DskipTests
 mvn package -DskipTests
 
 # Ask any question
@@ -89,7 +96,7 @@ java -jar target/junit5-rag-evidence-0.1.0.jar --question=Q1
 | `--dump-source=README.md` | no | Prints the exact embedded text of every chunk from one file |
 | `--compare-retrieval` | no | Compares vector and hybrid retrieval on the question set and writes `evidence/retrieval-comparison.md` |
 
-`mvn spring-boot:run -Dspring-boot.run.arguments=--compare-retrieval` works too, for options without spaces.
+Add `--live.enabled=false` to answer from the indexed copy only, without checking GitHub. `mvn spring-boot:run -Dspring-boot.run.arguments=--compare-retrieval` works too, for options without spaces.
 
 For each question the console prints the question, the full answer, the cited files, the number of
 chunks used, the prompt/completion token counts, and the citation check. The full run also writes:
@@ -120,6 +127,7 @@ Everything else is set in `src/main/resources/application.yaml`:
 | `evaluation.readme` | README whose run totals block is updated after a full evaluation |
 | `pricing.input-usd-per-million-tokens`, `pricing.output-usd-per-million-tokens` | Model prices used for the cost figures |
 | `retrieval.mode`, `retrieval.top-k`, `retrieval.candidates`, `retrieval.rrf-k` | Retrieval settings |
+| `live.enabled`, `live.max-issues` | Whether answers check GitHub for newer files, and how many recent issues to add |
 
 ## Last run totals
 
