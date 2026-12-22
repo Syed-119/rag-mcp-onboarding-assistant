@@ -9,8 +9,6 @@ import java.util.Map;
 
 final class ReciprocalRankFusion {
 
-    private ReciprocalRankFusion() {}
-
     static List<Document> fuse(List<List<Document>> rankings, int k, int limit) {
         Map<String, Document> byId = new LinkedHashMap<>();
         Map<String, Double> scores = new LinkedHashMap<>();

@@ -22,8 +22,6 @@ public final class Citations {
     private static final Pattern CITED_FILE = Pattern.compile("[\\w./-]+(?:"
             + Chunker.DOC_EXTENSIONS.stream().map(Pattern::quote).collect(Collectors.joining("|")) + ")");
 
-    private Citations() {}
-
     public static List<String> extract(String answer) {
         Matcher m = CITED_FILE.matcher(answer);
         Set<String> found = new LinkedHashSet<>();

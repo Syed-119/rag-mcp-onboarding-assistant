@@ -11,8 +11,6 @@ import java.util.function.BiFunction;
 
 public final class RetrievalComparison {
 
-    private RetrievalComparison() {}
-
     private record Setup(String name, BiFunction<HybridRetriever, String, List<Document>> retrieve) {}
 
     private static final List<Setup> SETUPS = List.of(

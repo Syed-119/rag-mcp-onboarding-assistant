@@ -28,8 +28,6 @@ public final class Chunker {
     public static final List<String> DOC_EXTENSIONS = List.of(MARKDOWN, ASCIIDOC);
     private static final Set<String> LICENCE_FILES = Set.of("LICENSE" + MARKDOWN, "NOTICE" + MARKDOWN);
 
-    private Chunker() {}
-
     public static List<Document> load(Path corpus) throws IOException {
         List<Document> out = new ArrayList<>();
         try (Stream<Path> files = Files.walk(corpus)) {

@@ -13,8 +13,6 @@ public final class EvaluationReport {
     public static final String SEPARATOR = "======================================================================";
     private static final String TOTALS_BLOCK = "(?s)<!--TOTALS-->.*?<!--/TOTALS-->";
 
-    private EvaluationReport() {}
-
     record Row(String question, String citationStatus) {}
 
     public static String block(QuestionResult r) {
