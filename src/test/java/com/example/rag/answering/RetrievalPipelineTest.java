@@ -1,6 +1,7 @@
 package com.example.rag.answering;
 
 import com.example.rag.exception.EmptyAnswerException;
+import com.example.rag.exception.MissingApiKeyException;
 import com.example.rag.exception.NoContextRetrievedException;
 import com.example.rag.model.Answer;
 import com.example.rag.model.ChunkMetadata;
@@ -32,7 +33,7 @@ class RetrievalPipelineTest {
 
     private final HybridRetriever retriever = mock(HybridRetriever.class);
     private final ChatModel chat = mock(ChatModel.class);
-    private final RetrievalPipeline pipeline = new RetrievalPipeline(retriever, chat);
+    private final RetrievalPipeline pipeline = new RetrievalPipeline(retriever, chat, "test-key");
 
     private static Document chunk() {
         return Document.builder().text("Run ./gradlew build")
@@ -43,6 +44,14 @@ class RetrievalPipelineTest {
         List<Generation> generations = Arrays.stream(blocks).map(b -> new Generation(new AssistantMessage(b))).toList();
         return ChatResponse.builder().generations(generations)
                 .metadata(ChatResponseMetadata.builder().usage(new DefaultUsage(120, 30)).build()).build();
+    }
+
+    @Test
+    void refusesToCallTheModelWithoutAnApiKey() {
+        RetrievalPipeline withoutKey = new RetrievalPipeline(retriever, chat, "");
+
+        assertThatThrownBy(() -> withoutKey.ask("How do I build?")).isInstanceOf(MissingApiKeyException.class);
+        verify(chat, never()).call(any(Prompt.class));
     }
 
     @Test

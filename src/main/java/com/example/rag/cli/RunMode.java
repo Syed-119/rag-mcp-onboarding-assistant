@@ -9,21 +9,19 @@ import java.util.stream.Collectors;
 
 public enum RunMode {
 
-    EVALUATE(null, null, true),
-    ASK("ask", "\"How do I run the tests?\"", true),
-    QUESTION("question", "Q2", true),
-    RETRIEVE_ONLY("retrieve-only", "Q2", false),
-    DUMP_SOURCE("dump-source", "README.md", false),
-    COMPARE_RETRIEVAL("compare-retrieval", null, false);
+    EVALUATE(null, null),
+    ASK("ask", "\"How do I run the tests?\""),
+    QUESTION("question", "Q2"),
+    RETRIEVE_ONLY("retrieve-only", "Q2"),
+    DUMP_SOURCE("dump-source", "README.md"),
+    COMPARE_RETRIEVAL("compare-retrieval", null);
 
     private final String option;
     private final String exampleValue;
-    private final boolean needsChatModel;
 
-    RunMode(String option, String exampleValue, boolean needsChatModel) {
+    RunMode(String option, String exampleValue) {
         this.option = option;
         this.exampleValue = exampleValue;
-        this.needsChatModel = needsChatModel;
     }
 
     public static RunMode from(ApplicationArguments args) {
@@ -46,9 +44,5 @@ public enum RunMode {
             throw new InvalidOptionException("--" + option + " needs one value, e.g. --" + option + "=" + exampleValue);
         }
         return values.getFirst().strip();
-    }
-
-    public boolean needsChatModel() {
-        return needsChatModel;
     }
 }

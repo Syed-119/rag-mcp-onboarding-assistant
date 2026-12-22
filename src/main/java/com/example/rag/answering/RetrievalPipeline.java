@@ -1,6 +1,7 @@
 package com.example.rag.answering;
 
 import com.example.rag.exception.EmptyAnswerException;
+import com.example.rag.exception.MissingApiKeyException;
 import com.example.rag.exception.NoContextRetrievedException;
 import com.example.rag.model.Answer;
 import com.example.rag.model.ChunkMetadata;
@@ -14,6 +15,7 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.document.Document;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -38,11 +40,17 @@ public class RetrievalPipeline {
     private final HybridRetriever retriever;
     private final ChatModel chat;
 
+    @Value("${spring.ai.anthropic.api-key:}")
+    private final String apiKey;
+
     public List<Document> retrieve(String question) {
         return retriever.retrieve(question);
     }
 
     public Answer ask(String question) {
+        if (apiKey.isBlank()) {
+            throw new MissingApiKeyException();
+        }
         List<Document> chunks = retrieve(question);
         if (chunks.isEmpty()) {
             throw new NoContextRetrievedException(question);

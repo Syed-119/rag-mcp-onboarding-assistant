@@ -33,16 +33,6 @@ class RunModeTest {
     }
 
     @Test
-    void onlyModesThatCallClaudeNeedAKey() {
-        assertThat(RunMode.EVALUATE.needsChatModel()).isTrue();
-        assertThat(RunMode.ASK.needsChatModel()).isTrue();
-        assertThat(RunMode.QUESTION.needsChatModel()).isTrue();
-        assertThat(RunMode.RETRIEVE_ONLY.needsChatModel()).isFalse();
-        assertThat(RunMode.DUMP_SOURCE.needsChatModel()).isFalse();
-        assertThat(RunMode.COMPARE_RETRIEVAL.needsChatModel()).isFalse();
-    }
-
-    @Test
     void keepsTheWholeQuestionForAsk() {
         assertThat(RunMode.ASK.value(args("--ask=How do I register an extension?"))).isEqualTo("How do I register an extension?");
     }
