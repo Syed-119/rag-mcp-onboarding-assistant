@@ -12,6 +12,14 @@ public record LiveContext(List<Document> chunks, List<LiveIssue> issues, List<Re
         return new LiveContext(chunks, List.of(), List.of(), List.of());
     }
 
+    public long callsTo(String tool) {
+        return calls.stream().filter(c -> tool.equals(c.tool())).count();
+    }
+
+    public boolean checked() {
+        return !calls.isEmpty();
+    }
+
     public boolean degraded() {
         return calls.stream().anyMatch(c -> !OK.equals(c.outcome()));
     }

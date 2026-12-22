@@ -2,6 +2,8 @@ package com.example.rag.evaluation;
 
 import com.example.rag.config.PricingProperties;
 import com.example.rag.model.EvaluationResult;
+import com.example.rag.model.LiveContext;
+import com.example.rag.model.RefreshedFile;
 import com.example.rag.model.QuestionResult;
 
 import java.util.List;
@@ -16,8 +18,19 @@ public final class EvaluationReport {
     record Row(String question, String citationStatus) {}
 
     public static String block(QuestionResult r) {
-        return block(r.question().id(), r.question().question(), r.answer().body(), r.citations(), r.citationStatus(),
+        String block = block(r.question().id(), r.question().question(), r.answer().body(), r.citations(), r.citationStatus(),
                 r.answer().chunks().size(), r.answer().inputTokens(), r.answer().outputTokens());
+        return block + liveLine(r.answer().live());
+    }
+
+    static String liveLine(LiveContext live) {
+        if (!live.checked()) {
+            return "";
+        }
+        String refreshed = live.refreshed().isEmpty() ? "none"
+                : String.join(", ", live.refreshed().stream().map(RefreshedFile::path).toList());
+        return "- Live checks: refreshed " + refreshed + ", " + live.issues().size() + " issues"
+                + (live.degraded() ? ", some calls failed" : "") + "\n";
     }
 
     static String block(String id, String question, String answer, List<String> cited, String citationStatus,

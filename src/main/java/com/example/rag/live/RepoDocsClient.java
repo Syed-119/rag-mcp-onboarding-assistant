@@ -27,9 +27,9 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class RepoDocsClient {
 
-    static final String FILE_STATUS = "get_file_status";
-    static final String FILE = "get_file";
-    static final String SEARCH_ISSUES = "search_issues";
+    public static final String FILE_STATUS = "get_file_status";
+    public static final String FILE = "get_file";
+    public static final String SEARCH_ISSUES = "search_issues";
     static final String OK = "ok";
     private static final Pattern GIT_VERSION = Pattern.compile("[0-9a-f]{40}");
     private static final String GITHUB_ISSUE_URL = "https://github.com/[^/]+/[^/]+/issues/\\d+";

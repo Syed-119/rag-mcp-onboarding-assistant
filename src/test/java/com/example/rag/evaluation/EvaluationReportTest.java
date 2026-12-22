@@ -1,6 +1,9 @@
 package com.example.rag.evaluation;
 
 import com.example.rag.config.PricingProperties;
+import com.example.rag.model.LiveContext;
+import com.example.rag.model.RefreshedFile;
+import com.example.rag.model.ToolCall;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -54,5 +57,14 @@ class EvaluationReportTest {
     @Test
     void writesNoneWhenThereAreNoFlags() {
         assertThat(EvaluationReport.resultsFile(List.of(), List.of())).endsWith("## Flags (checked automatically)\n\nNone.\n");
+    }
+
+    @Test
+    void addsALiveChecksLineOnlyWhenLiveChecksRan() {
+        LiveContext live = new LiveContext(List.of(), List.of(), List.of(new RefreshedFile("README.md", "a", "b")),
+                List.of(new ToolCall("get_file_status", "README.md", "ok", 1)));
+
+        assertThat(EvaluationReport.liveLine(live)).isEqualTo("- Live checks: refreshed README.md, 0 issues\n");
+        assertThat(EvaluationReport.liveLine(LiveContext.indexedOnly(List.of()))).isEmpty();
     }
 }
