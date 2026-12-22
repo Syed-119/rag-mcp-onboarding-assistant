@@ -1,4 +1,6 @@
 spring:
+  config:
+    import: optional:file:.env[.properties]
   main:
     web-application-type: none
     banner-mode: "off"
@@ -11,9 +13,15 @@ spring:
           max-tokens: 2048
 
 logging:
+  file:
+    name: logs/assistant.log
+  threshold:
+    console: WARN
+    file: INFO
   level:
     root: WARN
     com.example.rag: INFO
+    org.apache.lucene.internal.vectorization: ERROR
 
 retrieval:
   mode: VECTOR

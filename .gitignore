@@ -16,3 +16,6 @@ application-local.properties
 
 # JVM crash logs
 hs_err_pid*.log
+
+# App logs
+logs/
