@@ -1,4 +1,4 @@
-package com.example.rag;
+package com.example.rag.retrieval;
 
 import org.apache.lucene.analysis.Analyzer;
 import org.apache.lucene.analysis.en.EnglishAnalyzer;

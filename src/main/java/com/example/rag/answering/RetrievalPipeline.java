@@ -1,5 +1,12 @@
-package com.example.rag;
+package com.example.rag.answering;
 
+import com.example.rag.exception.EmptyAnswerException;
+import com.example.rag.exception.MissingApiKeyException;
+import com.example.rag.exception.NoContextRetrievedException;
+import com.example.rag.model.Answer;
+import com.example.rag.model.ChunkMetadata;
+import com.example.rag.retrieval.HybridRetriever;
+import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.metadata.Usage;
@@ -8,12 +15,15 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.document.Document;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Component
-class RetrievalPipeline {
+@RequiredArgsConstructor
+public class RetrievalPipeline {
 
     private static final String SYSTEM = """
             You answer questions about the JUnit 5 documentation using ONLY the context provided below.
@@ -25,25 +35,30 @@ class RetrievalPipeline {
               I don't know based on the provided documentation.
               Do not soften or work around that refusal.""";
 
+    private static final String CHUNK_SEPARATOR = "\n\n----------\n\n";
+
     private final HybridRetriever retriever;
     private final ChatModel chat;
 
-    RetrievalPipeline(HybridRetriever retriever, ChatModel chat) {
-        this.retriever = retriever;
-        this.chat = chat;
-    }
+    @Value("${spring.ai.anthropic.api-key:}")
+    private final String apiKey;
 
-    List<Document> retrieve(String question) {
+    public List<Document> retrieve(String question) {
         return retriever.retrieve(question);
     }
 
-    Answer ask(String question, boolean dumpRaw) {
+    public Answer ask(String question) {
+        if (apiKey.isBlank()) {
+            throw new MissingApiKeyException();
+        }
         List<Document> chunks = retrieve(question);
+        if (chunks.isEmpty()) {
+            throw new NoContextRetrievedException(question);
+        }
         String context = chunks.stream()
-                .map(d -> "[source: " + d.getMetadata().get("source") + " :: " + d.getMetadata().get("heading") + "]\n"
+                .map(d -> "[source: " + d.getMetadata().get(ChunkMetadata.SOURCE) + " :: " + d.getMetadata().get(ChunkMetadata.HEADING) + "]\n"
                         + d.getText())
-                .reduce((a, b) -> a + "\n\n----------\n\n" + b)
-                .orElse("(no context retrieved)");
+                .collect(Collectors.joining(CHUNK_SEPARATOR));
 
         ChatResponse response = chat.call(new Prompt(List.of(
                 new SystemMessage(SYSTEM),
@@ -51,18 +66,12 @@ class RetrievalPipeline {
         List<Generation> gens = response.getResults();
         String raw = joinNonBlankTextBlocks(gens);
 
-        if (dumpRaw) {
-            System.out.println(">>>RAW START<<<");
-            System.out.println(raw);
-            System.out.println(">>>RAW END<<<");
-            System.out.println("raw length = " + raw.length());
-            System.out.println(describeBlocks(gens));
-        }
         if (raw.isBlank()) {
-            throw new IllegalStateException("Empty answer from the model — refusing to write evidence.\n"
-                    + describeBlocks(gens));
+            throw new EmptyAnswerException(describeBlocks(gens));
         }
-        return new Answer(raw.strip(), chunks, response.getMetadata().getUsage(), describeBlocks(gens));
+        Usage usage = response.getMetadata().getUsage();
+        return new Answer(raw.strip(), chunks, usage.getPromptTokens().longValue(), usage.getCompletionTokens().longValue(),
+                describeBlocks(gens));
     }
 
     private static String joinNonBlankTextBlocks(List<Generation> gens) {
@@ -77,6 +86,4 @@ class RetrievalPipeline {
                     + " textLen=" + (t == null ? -1 : t.length()) + "] text=<<<" + t + ">>>";
         }).reduce((a, b) -> a + "\n" + b).orElse("  (no generation blocks)");
     }
-
-    record Answer(String body, List<Document> chunks, Usage usage, String rawBlocks) {}
 }

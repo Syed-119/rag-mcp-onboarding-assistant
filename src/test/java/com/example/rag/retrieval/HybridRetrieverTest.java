@@ -1,4 +1,4 @@
-package com.example.rag;
+package com.example.rag.retrieval;
 
 import com.example.rag.config.RetrievalProperties;
 import com.example.rag.config.RetrievalProperties.Mode;

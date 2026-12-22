@@ -1,4 +1,4 @@
-package com.example.rag;
+package com.example.rag.retrieval;
 
 import org.springframework.ai.document.Document;
 
@@ -8,8 +8,6 @@ import java.util.List;
 import java.util.Map;
 
 final class ReciprocalRankFusion {
-
-    private ReciprocalRankFusion() {}
 
     static List<Document> fuse(List<List<Document>> rankings, int k, int limit) {
         Map<String, Document> byId = new LinkedHashMap<>();

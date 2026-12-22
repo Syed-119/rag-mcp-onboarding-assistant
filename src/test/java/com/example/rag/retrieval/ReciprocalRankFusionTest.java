@@ -1,4 +1,4 @@
-package com.example.rag;
+package com.example.rag.retrieval;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.document.Document;

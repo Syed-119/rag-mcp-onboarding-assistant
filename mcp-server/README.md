@@ -12,27 +12,7 @@ A read-only [Model Context Protocol](https://modelcontextprotocol.io/) server th
 
 Every tool has a title and an output schema, and returns structured JSON alongside the text result, so clients can validate what comes back. Every tool is also declared with `readOnlyHint: true` and `destructiveHint: false`. The MCP specification treats these hints as untrusted by clients, so the real guarantees are server-side: no tool can create, change or delete anything at the source.
 
-## Design
-
-The tools depend on a `DocumentSource` interface, not on any one hosting provider. GitHub is the first implementation. Supporting GitLab, Bitbucket or Confluence means adding another `DocumentSource` and leaves the tools, validation and tests unchanged.
-
-```
-tools/DocsTools  ──>  validation/PathPolicy
-       │
-       └──>  source/DocumentSource  <──  source/GitHubDocumentSource  ──>  GitHub REST API
-```
-
-| Package | Contents |
-| --- | --- |
-| `config` | `GitHubProperties` (connection) and `AccessProperties` (allowlist and limits), bound as immutable, validated records |
-| `exception` | `DocumentSourceException`, `PathNotAllowedException`, `InvalidQueryException` |
-| `model` | Provider-neutral records (`SourceFile`, `SourceIssue`) and tool outputs (`FileStatus`, `FileContent`, `IssueSummary`) |
-| `model/dto` | GitHub API response shapes, one file per response |
-| `source` | `DocumentSource` and its GitHub implementation |
-| `tools` | The MCP tools |
-| `validation` | `PathPolicy` |
-
-### GitHub implementation
+## GitHub API calls
 
 | Tool | GitHub REST call |
 | --- | --- |
@@ -78,7 +58,3 @@ claude mcp add repo-docs \
   -e GITHUB_OWNER=<owner> -e GITHUB_REPO=<repo> -e GITHUB_DOCS_TOKEN=<token> \
   -- java -jar /absolute/path/to/mcp-server/target/docs-mcp-server-0.1.0.jar
 ```
-
-## Tests
-
-`mvn test` runs 40 unit tests. `GitHubDocumentSourceTest` runs against a mocked GitHub API and covers base64 decoding, the token and API version headers, ETag revalidation, error handling and repository scoping. `DocsToolsTest` runs the tools against an in-memory `DocumentSource`, so it needs no network and covers query cleaning, result caps, excerpts and the read-only tool contract. `PathPolicyTest` covers the allowlist. `AccessPropertiesTest` checks the server refuses to start without an allowlist or with an unsafe issue limit.

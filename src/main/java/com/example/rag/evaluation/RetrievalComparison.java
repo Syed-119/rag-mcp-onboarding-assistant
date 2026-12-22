@@ -1,5 +1,7 @@
-package com.example.rag;
+package com.example.rag.evaluation;
 
+import com.example.rag.model.EvaluationQuestion;
+import com.example.rag.retrieval.HybridRetriever;
 import org.springframework.ai.document.Document;
 
 import java.util.Arrays;
@@ -7,17 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.BiFunction;
 
-final class RetrievalComparison {
-
-    static final List<List<String>> ANSWER_EVIDENCE = List.of(
-            List.of("./gradlew build"),
-            List.of("./gradlew build"),
-            List.of("open a pull request"),
-            List.of("marker interface", "@ExtendWith"),
-            List.of("BeforeAllCallback"),
-            List.of("@ExtendWith"));
-
-    private RetrievalComparison() {}
+public final class RetrievalComparison {
 
     private record Setup(String name, BiFunction<HybridRetriever, String, List<Document>> retrieve) {}
 
@@ -26,12 +18,12 @@ final class RetrievalComparison {
             new Setup("Vector top-8", (r, q) -> r.vector(q, 8)),
             new Setup("Hybrid top-8", (r, q) -> r.hybrid(q, 8)));
 
-    static String report(HybridRetriever retriever, String[] questions) {
-        int[][] ranks = new int[SETUPS.size()][questions.length];
+    public static String report(HybridRetriever retriever, List<EvaluationQuestion> questions) {
+        int[][] ranks = new int[SETUPS.size()][questions.size()];
         for (int s = 0; s < SETUPS.size(); s++) {
-            for (int q = 0; q < questions.length; q++) {
-                List<Document> results = SETUPS.get(s).retrieve().apply(retriever, questions[q]);
-                ranks[s][q] = firstRelevantRank(results, ANSWER_EVIDENCE.get(q));
+            for (int q = 0; q < questions.size(); q++) {
+                List<Document> results = SETUPS.get(s).retrieve().apply(retriever, questions.get(q).question());
+                ranks[s][q] = firstRelevantRank(results, questions.get(q).answerEvidence());
             }
         }
         StringBuilder md = new StringBuilder("# Retrieval comparison\n\n");
@@ -39,8 +31,8 @@ final class RetrievalComparison {
         md.append("| # | Question |");
         SETUPS.forEach(s -> md.append(' ').append(s.name()).append(" |"));
         md.append("\n|---|---|").append("---|".repeat(SETUPS.size())).append('\n');
-        for (int q = 0; q < questions.length; q++) {
-            md.append("| ").append(q + 1).append(" | ").append(questions[q]).append(" |");
+        for (int q = 0; q < questions.size(); q++) {
+            md.append("| ").append(q + 1).append(" | ").append(questions.get(q).question()).append(" |");
             for (int s = 0; s < SETUPS.size(); s++) {
                 md.append(' ').append(ranks[s][q] == 0 ? "miss" : String.valueOf(ranks[s][q])).append(" |");
             }
@@ -49,7 +41,7 @@ final class RetrievalComparison {
         md.append("| | **Hit rate** |");
         for (int[] setup : ranks) {
             long hits = Arrays.stream(setup).filter(r -> r > 0).count();
-            md.append(' ').append(hits).append('/').append(questions.length).append(" |");
+            md.append(' ').append(hits).append('/').append(questions.size()).append(" |");
         }
         md.append("\n| | **Mean reciprocal rank** |");
         for (int[] setup : ranks) {

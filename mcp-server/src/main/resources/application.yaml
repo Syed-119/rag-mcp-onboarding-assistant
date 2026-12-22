@@ -1,0 +1,26 @@
+spring:
+  main:
+    web-application-type: none
+    banner-mode: "off"
+  ai:
+    mcp:
+      server:
+        name: repo-docs
+        version: 0.1.0
+        stdio: true
+        instructions: Read-only access to one repository's documentation files and issues.
+
+logging:
+  pattern:
+    console: ""
+  file:
+    name: ${java.io.tmpdir}/docs-mcp-server.log
+
+github:
+  owner: ${GITHUB_OWNER:junit-team}
+  repo: ${GITHUB_REPO:junit-framework}
+  token: ${GITHUB_DOCS_TOKEN:}
+
+access:
+  allowed-paths: ${DOCS_ALLOWED_PATHS:README.md,CONTRIBUTING.md,documentation/}
+  max-issue-results: 5
