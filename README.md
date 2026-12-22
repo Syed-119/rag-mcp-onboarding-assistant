@@ -87,7 +87,7 @@ java -jar target/junit5-rag-evidence-0.1.0.jar --question=Q1
 | `--question=Q2` | yes | Runs one question from the set and writes nothing |
 | `--retrieve-only=Q2` | no | Prints the chunks retrieved for one question |
 | `--dump-source=README.md` | no | Prints the exact embedded text of every chunk from one file |
-| `--compare-retrieval` | no | Compares vector and hybrid retrieval on the question set |
+| `--compare-retrieval` | no | Compares vector and hybrid retrieval on the question set and writes `evidence/retrieval-comparison.md` |
 
 `mvn spring-boot:run -Dspring-boot.run.arguments=--compare-retrieval` works too, for options without spaces.
 
@@ -120,31 +120,6 @@ Everything else is set in `src/main/resources/application.yaml`:
 | `evaluation.readme` | README whose run totals block is updated after a full evaluation |
 | `pricing.input-usd-per-million-tokens`, `pricing.output-usd-per-million-tokens` | Model prices used for the cost figures |
 | `retrieval.mode`, `retrieval.top-k`, `retrieval.candidates`, `retrieval.rrf-k` | Retrieval settings |
-
-## Structure
-
-The app is layered like a web service, with the command line in place of controllers.
-
-| Package | Contents |
-| --- | --- |
-| `cli` | `AssistantRunner` picks a service from the options in `RunMode`, and `ConsoleView` prints the result using the text in `messages.properties` |
-| `service` | `IndexService`, `AssistantService`, `EvaluationService` and `DiagnosticsService`, which return records rather than printing |
-| `answering` | `RetrievalPipeline`, which builds the prompt and calls Claude |
-| `retrieval` | `Chunker`, `HybridRetriever`, `KeywordIndex` and `ReciprocalRankFusion` |
-| `evaluation` | `QuestionSet`, `Citations`, `RetrievalComparison`, `EvaluationReport` and `EvidenceWriter` |
-| `model` | Records passed between the layers, such as `Answer`, `AskResult` and `EvaluationResult` |
-| `config` | Immutable, validated settings records |
-| `exception` | One exception per failure, such as `MissingApiKeyException` or `NoContextRetrievedException` |
-
-## Retrieval comparison
-
-`HYBRID` mode adds a BM25 keyword index and merges it with the vector results using reciprocal rank fusion. To compare it with plain vector search on the six pilot questions, with no API key needed:
-
-```bash
-mvn spring-boot:run -Dspring-boot.run.arguments=--compare-retrieval
-```
-
-This writes `evidence/retrieval-comparison.md`. A question counts as a hit only if a retrieved chunk contains the answer text. Keyword search uses Lucene's `EnglishAnalyzer` (standard English stop words and stemming) with BM25 scoring. On the pilot, hybrid found the answer for 5 of 6 questions, the same as vector search, but ranked it lower on average (mean reciprocal rank 0.58 against 0.62). It helped one question and hurt two, so `VECTOR` stays the default until the full evaluation compares both.
 
 ## Last run totals
 
