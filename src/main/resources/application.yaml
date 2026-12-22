@@ -1,4 +1,6 @@
 spring:
+  config:
+    import: optional:file:.env[.properties]
   main:
     web-application-type: none
     banner-mode: "off"
@@ -9,11 +11,37 @@ spring:
         options:
           model: claude-haiku-5-5
           max-tokens: 2048
+    mcp:
+      client:
+        name: rag-mcp-onboarding-assistant
+        initialized: false
+        annotation-scanner:
+          enabled: false
+        request-timeout: 15s
+        toolcallback:
+          enabled: false
+        stdio:
+          connections:
+            repo-docs:
+              command: java
+              args:
+                - -jar
+                - mcp-server/target/docs-mcp-server-0.1.0.jar
+              env:
+                GITHUB_DOCS_TOKEN: ${GITHUB_DOCS_TOKEN:}
+                GITHUB_OWNER: ${GITHUB_OWNER:junit-team}
+                GITHUB_REPO: ${GITHUB_REPO:junit-framework}
 
 logging:
+  file:
+    name: logs/assistant.log
+  threshold:
+    console: WARN
+    file: INFO
   level:
     root: WARN
     com.example.rag: INFO
+    org.apache.lucene.internal.vectorization: ERROR
 
 retrieval:
   mode: VECTOR
@@ -32,3 +60,8 @@ evaluation:
 pricing:
   input-usd-per-million-tokens: 0.10
   output-usd-per-million-tokens: 0.50
+
+live:
+  enabled: true
+  connection: repo-docs
+  max-issues: 3

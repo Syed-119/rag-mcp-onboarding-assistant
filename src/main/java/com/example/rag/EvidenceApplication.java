@@ -13,7 +13,7 @@ import org.springframework.context.annotation.Bean;
 public class EvidenceApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(EvidenceApplication.class, args);
+        System.exit(SpringApplication.exit(SpringApplication.run(EvidenceApplication.class, args)));
     }
 
     @Bean

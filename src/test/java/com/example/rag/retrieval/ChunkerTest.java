@@ -34,4 +34,23 @@ class ChunkerTest {
 
         assertThat((String) chunk.getMetadata().get(ChunkMetadata.HEADING)).contains("Building from Source");
     }
+
+    @Test
+    void recordsTheFileVersionOnEveryChunk(@TempDir Path corpus) throws IOException {
+        Files.writeString(corpus.resolve("README.md"), "hello\n");
+
+        assertThat(Chunker.load(corpus))
+                .extracting(d -> (String) d.getMetadata().get(ChunkMetadata.VERSION))
+                .containsOnly("ce013625030ba8dba906f756967f9e9ca394464a");
+    }
+
+    @Test
+    void chunksLiveTextWithTheGivenVersion() {
+        assertThat(Chunker.chunk("# Live\nnew text", "README.md", "abc123"))
+                .singleElement()
+                .satisfies(d -> {
+                    assertThat(d.getMetadata()).containsEntry(ChunkMetadata.SOURCE, "README.md").containsEntry(ChunkMetadata.VERSION, "abc123");
+                    assertThat(d.getText()).contains("new text");
+                });
+    }
 }

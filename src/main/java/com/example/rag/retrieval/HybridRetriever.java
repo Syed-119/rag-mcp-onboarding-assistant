@@ -28,6 +28,10 @@ public class HybridRetriever {
                 : hybrid(question, props.topK());
     }
 
+    public List<String> mostDistinctiveWords(String question, int limit) {
+        return keywords.mostDistinctiveWords(question, limit);
+    }
+
     public List<Document> vector(String question, int topK) {
         return vectors.similaritySearch(SearchRequest.builder().query(question).topK(topK).build());
     }

@@ -2,7 +2,8 @@ package com.example.rag.evaluation;
 
 import com.example.rag.config.PricingProperties;
 import com.example.rag.model.EvaluationResult;
-import com.example.rag.model.QuestionResult;
+import com.example.rag.model.EvidenceEntry;
+import com.example.rag.model.LiveSummary;
 
 import java.util.List;
 import java.util.Locale;
@@ -15,22 +16,30 @@ public final class EvaluationReport {
 
     record Row(String question, String citationStatus) {}
 
-    public static String block(QuestionResult r) {
-        return block(r.question().id(), r.question().question(), r.answer().body(), r.citations(), r.citationStatus(),
-                r.answer().chunks().size(), r.answer().inputTokens(), r.answer().outputTokens());
+    public static String render(EvidenceEntry entry) {
+        String answer = entry.answer().isBlank() ? "(empty)" : entry.answer().strip();
+        String cited = entry.citedFiles().isEmpty() ? "(none)" : String.join(", ", entry.citedFiles());
+        return SEPARATOR + "\n## " + entry.id() + ". " + entry.question()
+                + "\n\n### Answer\n" + answer
+                + "\n\n### Cited files\n" + cited
+                + "\n\n- Chunks used: " + entry.chunksUsed()
+                + "\n- Prompt tokens: " + entry.inputTokens()
+                + "\n- Completion tokens: " + entry.outputTokens()
+                + "\n- Citation check: " + entry.citationStatus() + "\n"
+                + render(entry.live());
     }
 
-    static String block(String id, String question, String answer, List<String> cited, String citationStatus,
-                        int chunksUsed, long inputTokens, long outputTokens) {
-        return SEPARATOR + "\n## " + id + ". " + question + "\n\n### Answer\n" + (answer.isBlank() ? "(empty)" : answer.strip())
-                + "\n\n### Cited files\n" + (cited.isEmpty() ? "(none)" : String.join(", ", cited))
-                + "\n\n- Chunks used: " + chunksUsed + "\n- Prompt tokens: " + inputTokens
-                + "\n- Completion tokens: " + outputTokens
-                + "\n- Citation check: " + citationStatus + "\n";
+    private static String render(LiveSummary live) {
+        if (!live.checked()) {
+            return "";
+        }
+        String refreshed = live.refreshedFiles().isEmpty() ? "none" : String.join(", ", live.refreshedFiles());
+        return "- Live checks: refreshed " + refreshed + ", " + live.issues() + " issues"
+                + (live.degraded() ? ", some calls failed" : "") + "\n";
     }
 
     static String answersFile(EvaluationResult result, String summary) {
-        return answersFile(result.questions().stream().map(EvaluationReport::block).toList(), summary);
+        return answersFile(result.questions().stream().map(EvidenceEntry::of).map(EvaluationReport::render).toList(), summary);
     }
 
     static String answersFile(List<String> blocks, String summary) {

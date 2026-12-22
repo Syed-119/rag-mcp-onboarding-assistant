@@ -1,6 +1,11 @@
 package com.example.rag.evaluation;
 
 import com.example.rag.config.PricingProperties;
+import com.example.rag.model.EvidenceEntry;
+import com.example.rag.model.LiveContext;
+import com.example.rag.model.LiveSummary;
+import com.example.rag.model.RefreshedFile;
+import com.example.rag.model.ToolCall;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -16,8 +21,9 @@ class EvaluationReportTest {
 
     @Test
     void formatsAnswerBlocksExactlyLikeThePilotEvidence() throws IOException {
-        String block = EvaluationReport.block("Q2", "How do I run the full test suite?",
-                "I don't know based on the provided documentation.", List.of(), Citations.NONE_FOUND, 5, 5157, 340);
+        String block = EvaluationReport.render(new EvidenceEntry("Q2", "How do I run the full test suite?",
+                "I don't know based on the provided documentation.", List.of(), Citations.NONE_FOUND, 5, 5157, 340,
+                LiveSummary.notChecked()));
 
         assertThat(Files.readString(Path.of("evidence/answers.md"))).contains(block);
     }
@@ -54,5 +60,24 @@ class EvaluationReportTest {
     @Test
     void writesNoneWhenThereAreNoFlags() {
         assertThat(EvaluationReport.resultsFile(List.of(), List.of())).endsWith("## Flags (checked automatically)\n\nNone.\n");
+    }
+
+    @Test
+    void addsALiveChecksLineOnlyWhenLiveChecksRan() {
+        EvidenceEntry checked = new EvidenceEntry("Q1", "q", "a", List.of(), Citations.RESOLVED, 1, 1, 1,
+                new LiveSummary(true, List.of("README.md"), 0, false));
+        EvidenceEntry unchecked = new EvidenceEntry("Q1", "q", "a", List.of(), Citations.RESOLVED, 1, 1, 1, LiveSummary.notChecked());
+
+        assertThat(EvaluationReport.render(checked)).endsWith("- Citation check: yes\n- Live checks: refreshed README.md, 0 issues\n");
+        assertThat(EvaluationReport.render(unchecked)).endsWith("- Citation check: yes\n");
+    }
+
+    @Test
+    void summarisesLiveChecksFromTheLiveContext() {
+        LiveContext live = new LiveContext(List.of(), List.of(), List.of(new RefreshedFile("README.md", "a", "b")),
+                List.of(new ToolCall("get_file_status", "README.md", "failed: timeout", 1)));
+
+        assertThat(LiveSummary.of(live)).isEqualTo(new LiveSummary(true, List.of("README.md"), 0, true));
+        assertThat(LiveSummary.of(LiveContext.indexedOnly(List.of()))).isEqualTo(LiveSummary.notChecked());
     }
 }

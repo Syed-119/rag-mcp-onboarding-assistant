@@ -20,16 +20,32 @@ class CitationsTest {
 
     @Test
     void resolvesCitationsByFullPathOrFileName() {
-        assertThat(Citations.status(List.of("README.md", "overview.adoc"), corpus)).isEqualTo(Citations.RESOLVED);
+        assertThat(Citations.status(List.of("README.md", "overview.adoc"), corpus, Set.of())).isEqualTo(Citations.RESOLVED);
     }
 
     @Test
     void reportsCitationsThatAreNotInTheCorpus() {
-        assertThat(Citations.status(List.of("README.md", "made-up.md"), corpus)).isEqualTo("NO — unresolved: made-up.md");
+        assertThat(Citations.status(List.of("README.md", "made-up.md"), corpus, Set.of())).isEqualTo("NO — unresolved: made-up.md");
     }
 
     @Test
     void reportsAnswersWithoutCitations() {
-        assertThat(Citations.status(List.of(), corpus)).isEqualTo(Citations.NONE_FOUND);
+        assertThat(Citations.status(List.of(), corpus, Set.of())).isEqualTo(Citations.NONE_FOUND);
+    }
+
+    @Test
+    void extractsIssueLinks() {
+        String answer = "Seen in https://github.com/junit-team/junit-framework/issues/4322 and README.md.";
+
+        assertThat(Citations.extract(answer)).containsExactlyInAnyOrder("README.md", "https://github.com/junit-team/junit-framework/issues/4322");
+    }
+
+    @Test
+    void resolvesIssueLinksOnlyIfTheyWereInTheContext() {
+        String retrieved = "https://github.com/junit-team/junit-framework/issues/4322";
+
+        assertThat(Citations.status(List.of(retrieved), corpus, Set.of(retrieved))).isEqualTo(Citations.RESOLVED);
+        assertThat(Citations.status(List.of("https://github.com/junit-team/junit-framework/issues/1"), corpus, Set.of(retrieved)))
+                .startsWith("NO — unresolved");
     }
 }

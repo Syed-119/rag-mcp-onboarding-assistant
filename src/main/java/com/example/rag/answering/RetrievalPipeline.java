@@ -3,8 +3,11 @@ package com.example.rag.answering;
 import com.example.rag.exception.EmptyAnswerException;
 import com.example.rag.exception.MissingApiKeyException;
 import com.example.rag.exception.NoContextRetrievedException;
+import com.example.rag.live.LiveContextBuilder;
 import com.example.rag.model.Answer;
 import com.example.rag.model.ChunkMetadata;
+import com.example.rag.model.LiveContext;
+import com.example.rag.model.LiveIssue;
 import com.example.rag.retrieval.HybridRetriever;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.messages.SystemMessage;
@@ -20,6 +23,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Component
 @RequiredArgsConstructor
@@ -31,14 +35,17 @@ public class RetrievalPipeline {
             - Use only facts found in the context. Never use outside knowledge or guess.
             - For every claim, cite the source file and heading it came from, written as
               (source: <file> :: <heading>) using the exact file path shown in the context.
+            - When a claim comes from a GitHub issue, cite the issue URL shown in the context instead.
             - If the context does not support an answer, reply exactly with:
               I don't know based on the provided documentation.
               Do not soften or work around that refusal.""";
 
     private static final String CHUNK_SEPARATOR = "\n\n----------\n\n";
+    private static final int SHORT_VERSION = 7;
 
     private final HybridRetriever retriever;
     private final ChatModel chat;
+    private final LiveContextBuilder liveContext;
 
     @Value("${spring.ai.anthropic.api-key:}")
     private final String apiKey;
@@ -55,9 +62,9 @@ public class RetrievalPipeline {
         if (chunks.isEmpty()) {
             throw new NoContextRetrievedException(question);
         }
-        String context = chunks.stream()
-                .map(d -> "[source: " + d.getMetadata().get(ChunkMetadata.SOURCE) + " :: " + d.getMetadata().get(ChunkMetadata.HEADING) + "]\n"
-                        + d.getText())
+        LiveContext live = liveContext.build(question, chunks);
+        String context = Stream.concat(live.chunks().stream().map(RetrievalPipeline::label),
+                        live.issues().stream().map(RetrievalPipeline::label))
                 .collect(Collectors.joining(CHUNK_SEPARATOR));
 
         ChatResponse response = chat.call(new Prompt(List.of(
@@ -70,8 +77,23 @@ public class RetrievalPipeline {
             throw new EmptyAnswerException(describeBlocks(gens));
         }
         Usage usage = response.getMetadata().getUsage();
-        return new Answer(raw.strip(), chunks, usage.getPromptTokens().longValue(), usage.getCompletionTokens().longValue(),
-                describeBlocks(gens));
+        return new Answer(raw.strip(), live.chunks(), usage.getPromptTokens().longValue(), usage.getCompletionTokens().longValue(),
+                describeBlocks(gens), live);
+    }
+
+    private static String label(Document chunk) {
+        return "[source: " + chunk.getMetadata().get(ChunkMetadata.SOURCE) + " :: " + chunk.getMetadata().get(ChunkMetadata.HEADING)
+                + " (version " + shortVersion(chunk) + ")]\n" + chunk.getText();
+    }
+
+    private static String label(LiveIssue issue) {
+        return "[source: " + issue.url() + " :: issue #" + issue.number() + " " + issue.title()
+                + " (" + issue.state() + ", updated " + issue.updatedAt() + ")]\n" + issue.excerpt();
+    }
+
+    private static String shortVersion(Document chunk) {
+        String version = String.valueOf(chunk.getMetadata().get(ChunkMetadata.VERSION));
+        return version.length() > SHORT_VERSION ? version.substring(0, SHORT_VERSION) : version;
     }
 
     private static String joinNonBlankTextBlocks(List<Generation> gens) {

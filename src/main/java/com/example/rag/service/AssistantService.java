@@ -23,7 +23,7 @@ public class AssistantService {
     public AskResult ask(String question) throws IOException {
         Answer answer = pipeline.ask(question);
         List<String> citations = Citations.extract(answer.body());
-        String status = Citations.status(citations, Citations.corpusFiles(corpus.path()));
+        String status = Citations.status(citations, Citations.corpusFiles(corpus.path()), Citations.issueUrls(answer));
         return new AskResult(question, answer, citations, status, pricing.costUsd(answer.inputTokens(), answer.outputTokens()));
     }
 }
