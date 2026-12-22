@@ -3,6 +3,7 @@ package com.example.rag.cli;
 import com.example.rag.config.PricingProperties;
 import com.example.rag.evaluation.Citations;
 import com.example.rag.model.Answer;
+import com.example.rag.model.LiveContext;
 import com.example.rag.model.AskResult;
 import com.example.rag.model.IndexStats;
 import org.junit.jupiter.api.AfterEach;
@@ -42,7 +43,7 @@ class ConsoleViewTest {
 
     @Test
     void showsAnAnswerWithItsSourcesAndCost() {
-        Answer answer = new Answer("Run ./gradlew build (source: README.md :: Building from Source)\n", List.of(), 5000, 300, "");
+        Answer answer = new Answer("Run ./gradlew build (source: README.md :: Building from Source)\n", List.of(), 5000, 300, "", LiveContext.indexedOnly(List.of()));
 
         view.answer(new AskResult("How do I build JUnit?", answer, List.of("README.md"), Citations.RESOLVED, 0.00065));
 
@@ -66,7 +67,7 @@ class ConsoleViewTest {
 
     @Test
     void saysSoWhenAnAnswerHasNoSources() {
-        Answer answer = new Answer("I don't know based on the provided documentation.", List.of(), 10, 5, "");
+        Answer answer = new Answer("I don't know based on the provided documentation.", List.of(), 10, 5, "", LiveContext.indexedOnly(List.of()));
 
         view.answer(new AskResult("q", answer, List.of(), Citations.NONE_FOUND, 0));
 

@@ -65,4 +65,24 @@ class KeywordIndexTest {
 
         assertThat(index.search("@ExtendWith(MyExtension.class) AND OR \"", 5)).extracting(Document::getId).containsExactly("a");
     }
+
+    @Test
+    void ranksTheWordsOfAQuestionByHowRareTheyAreInTheDocs() {
+        KeywordIndex index = new KeywordIndex();
+        index.add(List.of(
+                doc("a", "Build from source with gradle"),
+                doc("b", "Run tests from the console and build reports"),
+                doc("c", "Configure parameters from a properties file")));
+
+        assertThat(index.rarestWords("How do I build the project from source with gradle?", 3))
+                .containsExactly("how", "project", "source");
+    }
+
+    @Test
+    void dropsShortWordsAndStopWords() {
+        KeywordIndex index = new KeywordIndex();
+        index.add(List.of(doc("a", "gradle build")));
+
+        assertThat(index.rarestWords("I do the build", 5)).containsExactly("build");
+    }
 }

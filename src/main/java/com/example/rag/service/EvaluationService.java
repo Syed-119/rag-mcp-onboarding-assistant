@@ -62,7 +62,7 @@ public class EvaluationService {
         for (EvaluationQuestion question : questions) {
             Answer answer = pipeline.ask(question.question());
             List<String> citations = Citations.extract(answer.body());
-            String status = Citations.status(citations, corpusFiles);
+            String status = Citations.status(citations, corpusFiles, Citations.issueUrls(answer));
             results.add(new QuestionResult(question, answer, citations, status, flags(question.id(), citations, answer)));
             totalIn += answer.inputTokens();
             totalOut += answer.outputTokens();

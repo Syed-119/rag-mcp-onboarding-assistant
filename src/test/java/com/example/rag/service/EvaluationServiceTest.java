@@ -8,6 +8,7 @@ import com.example.rag.evaluation.EvidenceWriter;
 import com.example.rag.evaluation.QuestionSet;
 import com.example.rag.exception.UnknownQuestionException;
 import com.example.rag.model.Answer;
+import com.example.rag.model.LiveContext;
 import com.example.rag.model.ChunkMetadata;
 import com.example.rag.model.EvaluationResult;
 import com.example.rag.retrieval.HybridRetriever;
@@ -57,9 +58,9 @@ class EvaluationServiceTest {
                 new EvidenceWriter(evaluation), new CorpusProperties(Path.of("corpus")), new PricingProperties(0.10, 0.50), MAX_TOKENS);
 
         when(pipeline.ask("How do I build?")).thenReturn(new Answer("Run ./gradlew build (source: README.md :: Build)",
-                List.of(chunkFrom("README.md"), chunkFrom("CONTRIBUTING.md")), 1000, 100, ""));
+                List.of(chunkFrom("README.md"), chunkFrom("CONTRIBUTING.md")), 1000, 100, "", LiveContext.indexedOnly(List.of())));
         when(pipeline.ask("How do I run the tests?")).thenReturn(new Answer("I don't know based on the provided documentation.",
-                List.of(chunkFrom("README.md")), 2000, MAX_TOKENS, ""));
+                List.of(chunkFrom("README.md")), 2000, MAX_TOKENS, "", LiveContext.indexedOnly(List.of())));
     }
 
     @Test
